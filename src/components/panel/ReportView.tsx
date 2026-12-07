@@ -161,7 +161,21 @@ function Legend() {
   );
 }
 
-export default function ReportView({ report, audience = "team", previous }: { report: Report; audience?: "team" | "client"; previous?: PreviousRun }) {
+/** Partes del informe, para mostrarlo por pestañas (N3 GeoTool). Sin `only` se muestra completo, como siempre. */
+export type ReportPart = "summary" | "engines" | "competition" | "fanout" | "sources" | "prompts" | "method";
+
+export default function ReportView({
+  report,
+  audience = "team",
+  previous,
+  only,
+}: {
+  report: Report;
+  audience?: "team" | "client";
+  previous?: PreviousRun;
+  only?: ReportPart[];
+}) {
+  const show = (p: ReportPart) => !only || only.includes(p);
   const b = report.brand.name;
   const engines = report.engines.map((e) => e.id);
   const { unbranded, branded } = report.overall;
@@ -177,7 +191,7 @@ export default function ReportView({ report, audience = "team", previous }: { re
         </div>
       )}
 
-      <header className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-red-950/30 to-transparent p-5 sm:p-7 print:border-zinc-300 print:bg-white">
+      {show("summary") && <header className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-red-950/30 to-transparent p-5 sm:p-7 print:border-zinc-300 print:bg-white">
         <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-red-500">Estudio de visibilidad en IA</p>
         <h1 className="mt-1 text-2xl sm:text-3xl font-black text-white print:text-black">{b}</h1>
         <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 text-sm">
@@ -194,11 +208,11 @@ export default function ReportView({ report, audience = "team", previous }: { re
           ))}
         </dl>
         <p className="mt-4 text-xs text-zinc-500">Generado el {new Date(report.generatedAt).toLocaleDateString("es-MX", { dateStyle: "long" })}</p>
-      </header>
+      </header>}
 
-      {report.standing !== undefined && <Scoreboard report={report} previous={previous} />}
+      {show("summary") && report.standing !== undefined && <Scoreboard report={report} previous={previous} />}
 
-      <Section
+      {show("summary") && <Section
         eyebrow="La cifra principal"
         title={`¿Las IAs recomiendan a ${b} cuando el cliente no la nombra?`}
         intro="Preguntas como las haría alguien que busca una solución y todavía no conoce la marca. Es lo que mide si las IAs te traen clientes nuevos."
@@ -207,7 +221,7 @@ export default function ReportView({ report, audience = "team", previous }: { re
           <Kpi label="La menciona en su respuesta" rate={unbranded.mention} hint="El nombre de la marca aparece en lo que responde la IA." />
           <Kpi label="Enlaza su sitio como fuente" rate={unbranded.citation} hint="La respuesta incluye un link a un dominio de la marca." />
         </div>
-        {engines.length > 0 && (
+        {!only && engines.length > 0 && (
           <div className="mt-6">
             <h3 className="text-sm font-semibold text-white mb-2 print:text-black">Menciones por motor</h3>
             {engines.map((e) => (
@@ -216,9 +230,18 @@ export default function ReportView({ report, audience = "team", previous }: { re
             <Legend />
           </div>
         )}
-      </Section>
+      </Section>}
 
-      {branded.mention.n > 0 && (
+      {show("engines") && only && engines.length > 0 && (
+        <Section title="Menciones por motor" intro="En las preguntas que no nombran la marca: qué tanto la menciona cada IA.">
+          {engines.map((e) => (
+            <RateBar key={e} label={ENGINE_LABEL[e]} rate={report.byEngine[e].unbranded.mention} />
+          ))}
+          <Legend />
+        </Section>
+      )}
+
+      {show("engines") && branded.mention.n > 0 && (
         <Section
           title={`¿Qué saben de ${b} cuando preguntan por ella?`}
           intro="Preguntas que ya incluyen el nombre. Mide si la IA reconoce la marca y usa su sitio como fuente; no mide descubrimiento."
@@ -253,7 +276,7 @@ export default function ReportView({ report, audience = "team", previous }: { re
         </Section>
       )}
 
-      {report.competitors.length > 0 && (
+      {show("competition") && report.competitors.length > 0 && (
         <Section
           title="Frente a la competencia"
           intro="Qué tanto menciona y enlaza la IA a cada marca en las preguntas que no nombran a nadie. La línea blanca es el rango probable: si dos rangos se cruzan, la diferencia puede ser ruido."
@@ -296,11 +319,11 @@ export default function ReportView({ report, audience = "team", previous }: { re
         </Section>
       )}
 
-      {report.fanout && <FanoutSection fanout={report.fanout} brand={b} />}
+      {show("fanout") && report.fanout && <FanoutSection fanout={report.fanout} brand={b} />}
 
-      {report.sources && <SourcesSection sources={report.sources} brand={b} />}
+      {show("sources") && report.sources && <SourcesSection sources={report.sources} brand={b} />}
 
-      {report.citedWhenBrandIsNot.length > 0 && (
+      {show("sources") && report.citedWhenBrandIsNot.length > 0 && (
         <Section
           eyebrow="Oportunidad"
           title={`Dónde confían las IAs cuando ${b} no aparece`}
@@ -313,7 +336,7 @@ export default function ReportView({ report, audience = "team", previous }: { re
         </Section>
       )}
 
-      <Section title="Resultado por pregunta" intro="Cada celda: veces que la menciona / veces que enlaza su sitio, sobre el total de repeticiones.">
+      {show("prompts") && <Section title="Resultado por pregunta" intro="Cada celda: veces que la menciona / veces que enlaza su sitio, sobre el total de repeticiones.">
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[560px]">
             <thead>
@@ -354,9 +377,9 @@ export default function ReportView({ report, audience = "team", previous }: { re
             </tbody>
           </table>
         </div>
-      </Section>
+      </Section>}
 
-      <Section title="Método y limitaciones">
+      {show("method") && <Section title="Método y limitaciones">
         <ul className="space-y-2 text-sm text-zinc-400 leading-relaxed list-disc pl-5 print:text-zinc-700">
           <li>Los porcentajes van con su rango probable (intervalo de confianza del 95%): con muestras chicas, el rango importa tanto como el número.</li>
           {METHOD_NOTES.map((n) => (
@@ -369,7 +392,7 @@ export default function ReportView({ report, audience = "team", previous }: { re
             <li>Modelos: {report.engines.map((e) => `${ENGINE_LABEL[e.id]} (${e.model})`).join(", ")}.</li>
           )}
         </ul>
-      </Section>
+      </Section>}
     </div>
   );
 }

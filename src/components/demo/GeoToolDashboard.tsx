@@ -1,0 +1,142 @@
+"use client";
+
+import { useState } from "react";
+import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, Globe, Printer, RotateCcw, Calendar } from "lucide-react";
+import type { AuditReport } from "@/lib/geo/audit";
+import type { Report } from "@/lib/geo-visibility/report.ts";
+import type { Lang } from "@/lib/translations";
+import ReportView, { type ReportPart } from "@/components/panel/ReportView";
+import Readability from "@/components/geo/Readability";
+import { ENGEL_CALENDLY } from "@/components/Calendly";
+
+type Tab = { id: string; label: string; icon: typeof Bot; parts?: ReportPart[] };
+
+/** Resultado del N3 GeoTool como tablero: menú de secciones y una sección a la vez. Al imprimir sale completo. */
+export default function GeoToolDashboard({
+  audit,
+  report,
+  lang,
+  onReset,
+  sampleNote,
+}: {
+  audit: AuditReport;
+  report: Report;
+  lang: Lang;
+  onReset: () => void;
+  sampleNote: string;
+}) {
+  const tabs: Tab[] = [
+    { id: "summary", label: "Resumen", icon: LayoutDashboard, parts: ["summary"] },
+    { id: "engines", label: "Por IA", icon: Bot, parts: ["engines"] },
+    ...(report.competitors.length > 0 ? [{ id: "competition", label: "Competencia", icon: Trophy, parts: ["competition"] as ReportPart[] }] : []),
+    ...(report.fanout ? [{ id: "fanout", label: "Qué busca la IA", icon: Search, parts: ["fanout"] as ReportPart[] }] : []),
+    ...(report.sources || report.citedWhenBrandIsNot.length > 0
+      ? [{ id: "sources", label: "Fuentes", icon: Link2, parts: ["sources"] as ReportPart[] }]
+      : []),
+    { id: "prompts", label: "Preguntas", icon: ListChecks, parts: ["prompts", "method"] },
+    { id: "site", label: "Sitio técnico", icon: Globe },
+  ];
+  const [tab, setTab] = useState(tabs[0].id);
+  const current = tabs.find((t) => t.id === tab) ?? tabs[0];
+
+  const go = (id: string) => {
+    setTab(id);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  return (
+    <>
+      <div className="grid lg:grid-cols-[13rem_minmax(0,1fr)] gap-6 print:hidden">
+        <nav aria-label="Secciones del informe" className="min-w-0 lg:sticky lg:top-28 lg:self-start">
+          <p className="hidden lg:block font-mono text-sm text-white break-all mb-4">{audit.finalUrl}</p>
+          <ul className="flex lg:flex-col gap-1 overflow-x-auto -mx-1 px-1 pb-1 lg:pb-0">
+            {tabs.map((t) => {
+              const active = t.id === current.id;
+              const Icon = t.icon;
+              return (
+                <li key={t.id} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => go(t.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`w-full inline-flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors ${
+                      active ? "bg-red-600/15 text-white font-semibold border border-red-500/40" : "text-zinc-400 hover:text-white hover:bg-white/[0.04] border border-transparent"
+                    }`}
+                  >
+                    <Icon size={15} className={active ? "text-red-400" : "text-zinc-500"} aria-hidden />
+                    {t.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden lg:flex flex-col gap-2 mt-6 pt-6 border-t border-white/[0.06]">
+            <Actions onReset={onReset} />
+          </div>
+        </nav>
+
+        <div className="min-w-0">
+          <p className="lg:hidden font-mono text-sm text-white break-all mb-4">{audit.finalUrl}</p>
+          {current.parts ? (
+            <>
+              <ReportView report={report} audience="client" only={current.parts} />
+              <p className="mt-3 text-xs text-zinc-500 leading-relaxed">{sampleNote}</p>
+            </>
+          ) : (
+            <Readability report={audit} lang={lang} />
+          )}
+
+          <div className="mt-8 rounded-2xl border border-red-500/25 bg-gradient-to-br from-red-950/30 to-transparent p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm text-zinc-300">¿Quieres que te ayudemos a subir estos números?</p>
+            <a
+              href={ENGEL_CALENDLY}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm px-5 py-2.5 transition-colors"
+            >
+              <Calendar size={15} />
+              Agendar una llamada
+            </a>
+          </div>
+
+          <div className="lg:hidden flex flex-wrap gap-3 mt-5">
+            <Actions onReset={onReset} />
+          </div>
+        </div>
+      </div>
+
+      {/* Al imprimir (o guardar PDF) sale el informe completo, no solo la pestaña abierta. */}
+      <div className="hidden print:block">
+        <p className="font-mono text-lg break-all mb-6">{audit.finalUrl}</p>
+        <Readability report={audit} lang={lang} />
+        <div className="mt-8">
+          <ReportView report={report} audience="client" />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Actions({ onReset }: { onReset: () => void }) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className="inline-flex items-center gap-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-semibold px-4 py-2 transition-colors"
+      >
+        <Printer size={15} />
+        Guardar PDF
+      </button>
+      <button
+        type="button"
+        onClick={onReset}
+        className="inline-flex items-center gap-2 rounded-lg border border-white/10 hover:border-red-500/50 text-zinc-300 text-sm font-semibold px-4 py-2 transition-colors"
+      >
+        <RotateCcw size={15} />
+        Nueva medición
+      </button>
+    </>
+  );
+}

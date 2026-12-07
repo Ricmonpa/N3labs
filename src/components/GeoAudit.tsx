@@ -18,6 +18,7 @@ import type { Report } from "@/lib/geo-visibility/report.ts";
 import ReportView from "@/components/panel/ReportView";
 import Readability from "@/components/geo/Readability";
 import { ENGEL_CALENDLY } from "./Calendly";
+import GeoToolDashboard from "@/components/demo/GeoToolDashboard";
 
 const ACCESS_KEY = "n3-geo-access";
 const PROMPTER_KEY = "n3-prompter-access";
@@ -26,6 +27,10 @@ const LAST_KEY = "n3-geo-last";
 /** Cuánto tiempo se retoma el último diagnóstico al volver a la página. */
 const RESUME_MS = 6 * 60 * 60 * 1000;
 const POLL_MS = 3000;
+/** Mediciones del N3 GeoTool en este navegador, para volver a abrirlas (no se cargan solas). */
+const HISTORY_KEY = "n3-geotool-history";
+const HISTORY_MAX = 10;
+type HistoryEntry = { site: string; at: number; report: AuditReport; scan: ScanRef };
 
 type ScanRef = { id: string; token: string };
 type ScanState =
@@ -318,8 +323,11 @@ export default function GeoAudit({
   const [report, setReport] = useState<AuditReport | null>(null);
   const [scanRef, setScanRef] = useState<ScanRef | null>(null);
   const [scan, setScan] = useState<ScanState | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   // Las dos partes se entregan juntas: mientras el estudio corre, no se muestra nada del informe.
   const waiting = !!scan && scan.status !== "done" && scan.status !== "failed";
+  // En el N3 GeoTool, el resultado terminado se ve como tablero.
+  const dashboard = ownKeysOnly && !!report && scan?.status === "done";
 
   // Prefill from an earlier sign-up and pick up the last diagnosis after a reload.
   // Solo se retoma un diagnóstico reciente (alguien que recargó a medio estudio) y nunca si llega con un sitio nuevo:
@@ -328,6 +336,7 @@ export default function GeoAudit({
     const lead = readJson<{ name?: string; email?: string }>(ACCESS_KEY) ?? readJson<{ name?: string; email?: string }>(PROMPTER_KEY);
     if (lead?.name) setName(lead.name);
     if (lead?.email) setEmail(lead.email);
+    if (ownKeysOnly) setHistory(readJson<HistoryEntry[]>(HISTORY_KEY) ?? []);
     // En el N3 GeoTool cada medición corre en vivo: nunca se retoma nada guardado.
     const last = initialUrl || ownKeysOnly ? null : readJson<{ report: AuditReport; scan: ScanRef | null; at?: number }>(LAST_KEY);
     if (last?.report && last.at && Date.now() - last.at < RESUME_MS) {
@@ -440,11 +449,24 @@ export default function GeoAudit({
 
       const ref = await startScan(audit.finalUrl);
       writeJson(LAST_KEY, { report: audit, scan: ref, at: Date.now() });
+      if (ownKeysOnly && ref) {
+        const next = [{ site: audit.finalUrl, at: Date.now(), report: audit, scan: ref }, ...history].slice(0, HISTORY_MAX);
+        setHistory(next);
+        writeJson(HISTORY_KEY, next);
+      }
     } catch {
       setError(c.errors.unreachable);
     } finally {
       setLoading(false);
     }
+  };
+
+  const openEntry = (h: HistoryEntry) => {
+    setError("");
+    setReport(h.report);
+    setScan({ status: "starting" });
+    setScanRef(h.scan);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const reset = () => {
@@ -468,7 +490,7 @@ export default function GeoAudit({
         style={{ background: "rgba(220, 38, 38, 0.08)" }}
       />
 
-      <div className="relative z-10 max-w-3xl mx-auto">
+      <div className={`relative z-10 mx-auto ${dashboard ? "max-w-6xl" : "max-w-3xl"}`}>
         {!report && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-red-500/30 bg-red-500/10 text-red-400 text-xs font-medium mb-5">
@@ -477,6 +499,31 @@ export default function GeoAudit({
             </span>
             <h1 className="text-[clamp(2rem,5vw,3.2rem)] font-black text-white leading-tight mb-4">{c.title}</h1>
             <p className="text-zinc-400 text-base font-light leading-relaxed max-w-2xl">{ownKeysOnly ? c.subtitleOwn : c.subtitle}</p>
+
+            {ownKeysOnly && history.length > 0 && (
+              <div className="mt-8 glass rounded-2xl p-4 sm:p-6">
+                <h2 className="text-sm font-bold text-white">Tus mediciones</h2>
+                <ul className="mt-3 divide-y divide-white/[0.06]">
+                  {history.map((h) => (
+                    <li key={h.scan.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <span className="min-w-0">
+                        <span className="block font-mono text-sm text-white truncate">{h.site}</span>
+                        <span className="block text-xs text-zinc-500">
+                          {new Date(h.at).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openEntry(h)}
+                        className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-white/10 hover:border-red-500/50 text-zinc-200 text-sm font-semibold px-4 py-2 transition-colors"
+                      >
+                        Abrir <ArrowRight size={14} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <form onSubmit={run} noValidate className="mt-8 glass rounded-2xl p-4 sm:p-6 grid sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
@@ -618,7 +665,13 @@ export default function GeoAudit({
           </motion.div>
         )}
 
-        {report && !waiting && (
+        {dashboard && report && scan?.status === "done" && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+            <GeoToolDashboard audit={report} report={scan.report} lang={lang} onReset={reset} sampleNote={c.sampleNote} />
+          </motion.div>
+        )}
+
+        {report && !waiting && !dashboard && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-red-500/30 bg-red-500/10 text-red-400 text-xs font-medium">
               <Radar size={12} className="text-red-500" />
