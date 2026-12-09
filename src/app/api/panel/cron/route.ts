@@ -25,12 +25,15 @@ export async function GET(request: Request) {
   const started: { study: string; run: string }[] = [];
   const skipped: { study: string; reason: string }[] = [];
   for (const study of (await dueStudies()).slice(0, MAX_PER_DAY)) {
-    const engines = enginesWithKeys(study.tracking!.engines, await studyKeys(study.id));
+    const keys = await studyKeys(study.id);
+    // Los estudios de clientes del GeoTool se miden solo con su llave: nunca con las de N3.
+    const clientOnly = study.created_by.startsWith("scan:");
+    const engines = clientOnly ? study.tracking!.engines.filter((e) => keys[e]) : enginesWithKeys(study.tracking!.engines, keys);
     if (!engines.length) {
       skipped.push({ study: study.data.name, reason: "sin llaves" });
       continue;
     }
-    const runId = await createRun(study, { engines, runs: study.tracking!.runs, simulated: false }, "seguimiento automático");
+    const runId = await createRun(study, { engines, runs: study.tracking!.runs, simulated: false, ...(clientOnly ? { keys } : {}) }, "seguimiento automático");
     const site = siteOf(study.data);
     if (site) after(() => auditRun(runId, site, auditLang(study.data)));
     await kickRun(runId, origin);

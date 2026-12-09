@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, Globe, Printer, RotateCcw, Calendar } from "lucide-react";
+import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, Globe, Printer, RotateCcw, Calendar, LineChart } from "lucide-react";
 import type { ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import AnswersBrowser from "./AnswersBrowser";
 import type { AuditReport } from "@/lib/geo/audit";
@@ -24,16 +24,25 @@ export default function GeoToolDashboard({
   onReset,
   sampleNote,
   scan,
+  answers,
+  previous,
+  trend,
 }: {
-  audit: AuditReport;
+  /** Revisión técnica del sitio; puede faltar en mediciones guardadas. */
+  audit: AuditReport | null;
   report: Report;
   lang: Lang;
   onReset: () => void;
   sampleNote: string;
   scan?: ScanRef | null;
+  /** Otra forma de pedir las respuestas (espacio del cliente), en lugar del scan. */
+  answers?: () => Promise<ScoredAnswer[]>;
+  previous?: { report: Report; date: string };
+  trend?: React.ReactNode;
 }) {
   const tabs: Tab[] = [
     { id: "summary", label: "Resumen", icon: LayoutDashboard, parts: ["summary"] },
+    ...(trend ? [{ id: "trend", label: "Tendencia", icon: LineChart }] : []),
     { id: "engines", label: "Por IA", icon: Bot, parts: ["engines"] },
     ...(report.competitors.length > 0 ? [{ id: "competition", label: "Competencia", icon: Trophy, parts: ["competition"] as ReportPart[] }] : []),
     ...(report.fanout ? [{ id: "fanout", label: "Qué busca la IA", icon: Search, parts: ["fanout"] as ReportPart[] }] : []),
@@ -41,11 +50,11 @@ export default function GeoToolDashboard({
       ? [{ id: "sources", label: "Fuentes", icon: Link2, parts: ["sources"] as ReportPart[] }]
       : []),
     { id: "prompts", label: "Preguntas", icon: ListChecks, parts: ["prompts", "method"] },
-    ...(scan ? [{ id: "answers", label: "Respuestas", icon: MessagesSquare }] : []),
-    { id: "site", label: "Sitio técnico", icon: Globe },
+    ...(scan || answers ? [{ id: "answers", label: "Respuestas", icon: MessagesSquare }] : []),
+    ...(audit ? [{ id: "site", label: "Sitio técnico", icon: Globe }] : []),
   ];
   const [tab, setTab] = useState(tabs[0].id);
-  const loadAnswers = useCallback(async () => {
+  const fromScan = useCallback(async () => {
     const res = await fetch(`/api/geo/scan/${scan!.id}/answers`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -54,6 +63,8 @@ export default function GeoToolDashboard({
     if (!res.ok) throw new Error(String(res.status));
     return (await res.json()) as ScoredAnswer[];
   }, [scan]);
+  const loadAnswers = answers ?? fromScan;
+  const site = audit?.finalUrl ?? (report.brand.domains[0] ? `https://${report.brand.domains[0]}` : report.brand.name);
   const current = tabs.find((t) => t.id === tab) ?? tabs[0];
 
   const go = (id: string) => {
@@ -65,7 +76,7 @@ export default function GeoToolDashboard({
     <>
       <div className="grid lg:grid-cols-[13rem_minmax(0,1fr)] gap-6 print:hidden">
         <nav aria-label="Secciones del informe" className="min-w-0 lg:sticky lg:top-28 lg:self-start">
-          <p className="hidden lg:block font-mono text-sm text-white break-all mb-4">{audit.finalUrl}</p>
+          <p className="hidden lg:block font-mono text-sm text-white break-all mb-4">{site}</p>
           <ul className="flex lg:flex-col gap-1 overflow-x-auto -mx-1 px-1 pb-1 lg:pb-0">
             {tabs.map((t) => {
               const active = t.id === current.id;
@@ -94,17 +105,19 @@ export default function GeoToolDashboard({
         </nav>
 
         <div className="min-w-0">
-          <p className="lg:hidden font-mono text-sm text-white break-all mb-4">{audit.finalUrl}</p>
+          <p className="lg:hidden font-mono text-sm text-white break-all mb-4">{site}</p>
           {current.parts ? (
             <>
-              <ReportView report={report} audience="client" only={current.parts} />
+              <ReportView report={report} audience="client" only={current.parts} previous={previous} />
               <p className="mt-3 text-xs text-zinc-500 leading-relaxed">{sampleNote}</p>
             </>
           ) : current.id === "answers" ? (
             <AnswersBrowser load={loadAnswers} brand={report.brand} />
-          ) : (
+          ) : current.id === "trend" ? (
+            trend
+          ) : audit ? (
             <Readability report={audit} lang={lang} />
-          )}
+          ) : null}
 
           <div className="mt-8 rounded-2xl border border-red-500/25 bg-gradient-to-br from-red-950/30 to-transparent p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-zinc-300">¿Quieres que te ayudemos a subir estos números?</p>
@@ -127,10 +140,10 @@ export default function GeoToolDashboard({
 
       {/* Al imprimir (o guardar PDF) sale el informe completo, no solo la pestaña abierta. */}
       <div className="hidden print:block">
-        <p className="font-mono text-lg break-all mb-6">{audit.finalUrl}</p>
-        <Readability report={audit} lang={lang} />
+        <p className="font-mono text-lg break-all mb-6">{site}</p>
+        {audit && <Readability report={audit} lang={lang} />}
         <div className="mt-8">
-          <ReportView report={report} audience="client" />
+          <ReportView report={report} audience="client" previous={previous} />
         </div>
       </div>
     </>

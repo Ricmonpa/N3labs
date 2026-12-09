@@ -9,7 +9,8 @@ import { db } from "./db";
 import { getInvite, inviteUsable, useInvite } from "./invites";
 import { verifyKey, type ApiKeys } from "./keys";
 import { auditSite } from "./readability";
-import { createRun, createStudy, getRecords, getRun, progress, setRunAudit } from "./store";
+import { createRun, createStudy, getRecords, getRun, getStudy, progress, setRunAudit } from "./store";
+import { ensureSpace, spaceStudyFor } from "./space";
 import { scoreAnswers, type ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import { suggestStudy } from "./suggest";
 import { kickRun } from "./worker";
@@ -122,7 +123,7 @@ export function scanAllowed(code?: string | null) {
 }
 
 export async function startScan(
-  input: { url: string; name: string; email: string; lang: "es" | "en"; country?: string; ip: string; code?: string; invite?: string; keys?: ApiKeys },
+  input: { url: string; name: string; email: string; lang: "es" | "en"; country?: string; ip: string; code?: string; invite?: string; keys?: ApiKeys; space?: string },
   origin: string,
 ) {
   const site = domainOf(input.url.trim());
@@ -160,21 +161,51 @@ export async function startScan(
   // El tope diario cuida el gasto de N3; un scan con llaves propias no lo toca.
   if (!ownEngines.length && usage.everyone >= DAILY_CAP) throw new ScanError("busy");
 
+  // Con llaves propias (N3 GeoTool) la medición queda en el espacio del cliente: su liga privada.
+  const space = ownEngines.length ? await ensureSpace(input.space, input.name.trim() || email, email) : null;
   const token = randomBytes(24).toString("base64url");
   const [row] = (await sql`
-    INSERT INTO geo_scans (token, domain, url, name, email, ip, lang, country, own_keys)
-    VALUES (${token}, ${site.domain}, ${site.url}, ${input.name.trim().slice(0, 120)}, ${email}, ${input.ip}, ${input.lang}, ${market}, ${ownEngines.length > 0})
+    INSERT INTO geo_scans (token, domain, url, name, email, ip, lang, country, own_keys, space_id)
+    VALUES (${token}, ${site.domain}, ${site.url}, ${input.name.trim().slice(0, 120)}, ${email}, ${input.ip}, ${input.lang}, ${market}, ${ownEngines.length > 0}, ${space?.id ?? null})
     RETURNING id`) as { id: string }[];
 
   if (invite) await useInvite(invite.token, email);
-  after(() => prepare(row.id, site.url, input.lang, market, email, origin, ownEngines.length ? keys : null));
-  return { id: row.id, token };
+  after(() => prepare(row.id, site, input.lang, market, email, origin, ownEngines.length ? keys : null, space?.id ?? null));
+  return { id: row.id, token, ...(space ? { space: space.token } : {}) };
 }
 
 /** Drafts the study from the site, then starts its run. Runs after the response is sent. */
-async function prepare(scanId: string, url: string, lang: "es" | "en", market: ScanCountry, email: string, origin: string, keys: ApiKeys | null) {
+async function prepare(
+  scanId: string,
+  site: { url: string; domain: string },
+  lang: "es" | "en",
+  market: ScanCountry,
+  email: string,
+  origin: string,
+  keys: ApiKeys | null,
+  spaceId: string | null,
+) {
   const sql = await db();
+  const url = site.url;
   try {
+    // La misma marca en el mismo espacio se vuelve a medir con sus mismas preguntas: así la tendencia compara igual.
+    const existing = spaceId ? await spaceStudyFor(spaceId, site.domain, SCAN_MARKETS[market].country) : null;
+    const known = existing ? await getStudy(existing) : null;
+    if (known) {
+      const engines: EngineId[] = ENGINE_IDS.filter((e) => keys?.[e]);
+      const audit = await auditSite(url, lang);
+      const runId = await createRun(known, { engines, runs: RUNS, simulated: false, keys: keys ?? undefined }, `scan:${email}`);
+      await setRunAudit(runId, audit);
+      await sql`UPDATE geo_studies SET updated_at = now() WHERE id = ${known.id}`;
+      await sql`UPDATE geo_scans SET status = 'running', run_id = ${runId} WHERE id = ${scanId}`;
+      await fetch(`${origin}/api/panel/runs/${runId}/step`, {
+        method: "POST",
+        headers: { "x-panel-step": internalStepToken(runId) },
+        signal: AbortSignal.timeout(15_000),
+      }).catch((err) => console.warn(`geo scan ${scanId}: could not start run`, err));
+      return;
+    }
+
     // La legibilidad se guarda con el estudio, para que el panel lo muestre completo.
     const [suggestion, audit] = await Promise.all([
       suggestStudy({
@@ -193,6 +224,7 @@ async function prepare(scanId: string, url: string, lang: "es" | "en", market: S
     const owner = `scan:${email}`;
     const engines: EngineId[] = keys ? ENGINE_IDS.filter((e) => keys[e]) : ["gemini"];
     const study = await createStudy(lite(suggestion.study, engines), owner);
+    if (spaceId) await sql`UPDATE geo_studies SET space_id = ${spaceId} WHERE id = ${study.id}`;
     const runId = await createRun(study, { engines, runs: RUNS, simulated: false, keys: keys ?? undefined }, owner);
     await setRunAudit(runId, audit);
     await sql`UPDATE geo_scans SET status = 'running', run_id = ${runId} WHERE id = ${scanId}`;

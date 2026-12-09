@@ -10,6 +10,8 @@ import {
   RotateCcw,
   Loader2,
   Calendar,
+  FolderLock,
+  Copy,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { sendLead, emailRe } from "@/lib/leads";
@@ -29,6 +31,8 @@ const RESUME_MS = 6 * 60 * 60 * 1000;
 const POLL_MS = 3000;
 /** Mediciones del N3 GeoTool en este navegador, para volver a abrirlas (no se cargan solas). */
 const HISTORY_KEY = "n3-geotool-history";
+/** Liga privada del espacio del cliente (sus marcas y mediciones en el servidor). */
+export const SPACE_KEY = "n3-geotool-space";
 const HISTORY_MAX = 10;
 type HistoryEntry = { site: string; at: number; report: AuditReport; scan: ScanRef };
 
@@ -324,6 +328,8 @@ export default function GeoAudit({
   const [scanRef, setScanRef] = useState<ScanRef | null>(null);
   const [scan, setScan] = useState<ScanState | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [space, setSpace] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   // Las dos partes se entregan juntas: mientras el estudio corre, no se muestra nada del informe.
   const waiting = !!scan && scan.status !== "done" && scan.status !== "failed";
   // En el N3 GeoTool, el resultado terminado se ve como tablero.
@@ -337,6 +343,7 @@ export default function GeoAudit({
     if (lead?.name) setName(lead.name);
     if (lead?.email) setEmail(lead.email);
     if (ownKeysOnly) setHistory(readJson<HistoryEntry[]>(HISTORY_KEY) ?? []);
+    if (ownKeysOnly) setSpace(readJson<string>(SPACE_KEY));
     // En el N3 GeoTool cada medición corre en vivo: nunca se retoma nada guardado.
     const last = initialUrl || ownKeysOnly ? null : readJson<{ report: AuditReport; scan: ScanRef | null; at?: number }>(LAST_KEY);
     if (last?.report && last.at && Date.now() - last.at < RESUME_MS) {
@@ -394,6 +401,7 @@ export default function GeoAudit({
           code: scanCode,
           invite,
           keys: Object.fromEntries(Object.entries(keys).filter(([, v]) => v.trim())),
+          ...(ownKeysOnly && space ? { space } : {}),
         }),
       });
       const data = await res.json();
@@ -401,8 +409,12 @@ export default function GeoAudit({
         setScan({ status: "failed", reason: data.error });
         return null;
       }
-      setScanRef(data as ScanRef);
-      return data as ScanRef;
+      if (typeof data.space === "string") {
+        setSpace(data.space);
+        writeJson(SPACE_KEY, data.space);
+      }
+      setScanRef({ id: data.id, token: data.token });
+      return { id: data.id, token: data.token };
     } catch {
       setScan({ status: "failed" });
       return null;
@@ -499,6 +511,33 @@ export default function GeoAudit({
             </span>
             <h1 className="text-[clamp(2rem,5vw,3.2rem)] font-black text-white leading-tight mb-4">{c.title}</h1>
             <p className="text-zinc-400 text-base font-light leading-relaxed max-w-2xl">{ownKeysOnly ? c.subtitleOwn : c.subtitle}</p>
+
+            {ownKeysOnly && space && (
+              <div className="mt-8 glass rounded-2xl p-4 sm:p-6 flex flex-wrap items-center gap-3">
+                <FolderLock size={18} className="text-red-400 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-bold text-white">Tu espacio</h2>
+                  <p className="text-xs text-zinc-500">Todas tus marcas, su tendencia y la medición mensual. Guarda la liga: con ella entras desde cualquier dispositivo.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(`${window.location.origin}/geotool/${space}`);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-white/10 hover:border-white/30 text-zinc-300 text-sm px-3 py-2"
+                >
+                  <Copy size={14} /> {copied ? "Copiada" : "Copiar liga"}
+                </button>
+                <a
+                  href={`/geotool/${space}`}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold px-4 py-2"
+                >
+                  Abrir <ArrowRight size={14} />
+                </a>
+              </div>
+            )}
 
             {ownKeysOnly && history.length > 0 && (
               <div className="mt-8 glass rounded-2xl p-4 sm:p-6">

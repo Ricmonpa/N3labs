@@ -94,6 +94,17 @@ async function ensureSchema(sql: ReturnType<typeof neon>) {
   )`;
   await sql`CREATE INDEX IF NOT EXISTS geo_tool_leads_recent_idx ON geo_tool_leads (created_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS geo_scans_recent_idx ON geo_scans (created_at DESC)`;
+  // Espacios de clientes del N3 GeoTool: se entra con una liga privada (token) y agrupan varias marcas.
+  await sql`CREATE TABLE IF NOT EXISTS geo_spaces (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    token text NOT NULL UNIQUE,
+    name text NOT NULL,
+    email text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`;
+  await sql`ALTER TABLE geo_studies ADD COLUMN IF NOT EXISTS space_id uuid REFERENCES geo_spaces(id) ON DELETE SET NULL`;
+  await sql`ALTER TABLE geo_scans ADD COLUMN IF NOT EXISTS space_id uuid`;
+  await sql`CREATE INDEX IF NOT EXISTS geo_studies_space_idx ON geo_studies (space_id)`;
   // Links de un solo uso que el equipo comparte con un prospecto.
   await sql`CREATE TABLE IF NOT EXISTS geo_invites (
     token text PRIMARY KEY,
