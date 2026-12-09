@@ -1,7 +1,7 @@
 import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { INDUSTRIES, type Industry } from "@/lib/geo-visibility/catalog.ts";
+import { INDUSTRIES, industryById, industryPrompts, type Industry } from "@/lib/geo-visibility/catalog.ts";
 import { buildReport, type Report } from "@/lib/geo-visibility/report.ts";
 import type { RunRecord, Study } from "@/lib/geo-visibility/types.ts";
 
@@ -26,7 +26,14 @@ export const slugOf = (name: string) =>
 function load(id: string): DemoFile | null {
   if (!cache.has(id)) {
     const file = join(DIR, `${id}.json`);
-    cache.set(id, existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as DemoFile) : null);
+    const d = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as DemoFile) : null;
+    // Las mediciones se guardaron antes de que el catálogo tuviera temas: se los ponemos por texto.
+    const industry = industryById(id);
+    if (d && industry) {
+      const topic = new Map(industryPrompts(industry, "México").map((p) => [p.text, p.topic]));
+      d.study.prompts = d.study.prompts.map((p) => (p.topic || !topic.get(p.text) ? p : { ...p, topic: topic.get(p.text) }));
+    }
+    cache.set(id, d);
   }
   return cache.get(id)!;
 }

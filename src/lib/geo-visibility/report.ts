@@ -134,9 +134,31 @@ export function buildReport(study: Study, lines: RunRecord[]) {
   const byPrompt = study.prompts.map((p) => ({
     id: p.id,
     type: p.type,
+    topic: p.topic,
     text: p.text,
     perEngine: Object.fromEntries(engines.map((e) => [e, summarize(scored.filter((s) => s.rec.engine === e && s.rec.promptId === p.id))])),
   }));
+
+  // Mapa de calor tema × marca, solo con preguntas que no nombran a la marca. Sin temas
+  // (estudios viejos o plantillas) se agrupa por tipo de pregunta.
+  const topicOf = new Map(study.prompts.map((p) => [p.id, p.topic]));
+  const topics = [...new Set(study.prompts.filter((p) => p.type !== "brand" && p.topic).map((p) => p.topic!))];
+  const groupBy: "topic" | "type" = topics.length >= 2 ? "topic" : "type";
+  const groups = groupBy === "topic" ? topics : types.filter((t) => t !== "brand");
+  const byTopic = {
+    by: groupBy,
+    rows: groups
+      .map((g) => {
+        const rows = unbranded.filter((s) => (groupBy === "topic" ? topicOf.get(s.rec.promptId) === g : s.rec.promptType === g));
+        const prompts = new Set(rows.map((s) => s.rec.promptId)).size;
+        return {
+          label: groupBy === "topic" ? g : TYPE_LABEL[g as PromptType],
+          prompts,
+          cells: entities.map((_, i) => rate(rows.filter((s) => s.mentioned[i]).length, rows.length)),
+        };
+      })
+      .filter((r) => r.prompts > 0),
+  };
 
   const knownDomains = entities.flatMap((e) => e.domains);
   const countDomains = (rows: Scored[]) => {
@@ -182,6 +204,7 @@ export function buildReport(study: Study, lines: RunRecord[]) {
     brandsPerAnswer,
     byType,
     byPrompt,
+    byTopic,
     citedWhenBrandIsNot: citedInstead,
     topCitedDomains: topCited,
     fanout: fanoutInsights(study, ok),

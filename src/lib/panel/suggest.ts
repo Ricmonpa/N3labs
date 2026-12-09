@@ -39,16 +39,17 @@ const PREFIX: Record<PromptType, string> = { category: "c", problem: "p", compar
 const cleanDomain = (d: string) =>
   d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
 
-function withIds(items: { type: PromptType; text: string }[]): StudyPrompt[] {
+function withIds(items: { type: PromptType; text: string; topic?: string }[]): StudyPrompt[] {
   const counters: Record<string, number> = {};
   const seen = new Set<string>();
   const out: StudyPrompt[] = [];
-  for (const { type, text } of items) {
+  for (const { type, text, topic } of items) {
     const t = text.trim();
     if (!t || seen.has(t.toLowerCase()) || !PREFIX[type]) continue;
     seen.add(t.toLowerCase());
     counters[type] = (counters[type] ?? 0) + 1;
-    out.push({ id: `${PREFIX[type]}${counters[type]}`, type, text: t });
+    const tp = topic?.trim().slice(0, 40);
+    out.push({ id: `${PREFIX[type]}${counters[type]}`, type, text: t, ...(tp && type !== "brand" ? { topic: tp } : {}) });
   }
   return out;
 }
@@ -116,8 +117,9 @@ const SCHEMA = {
         properties: {
           type: { type: "string", enum: ["category", "problem", "comparison", "brand"] },
           text: { type: "string" },
+          topic: { type: "string", description: "Tema corto (2 a 4 palabras): línea de producto o necesidad. Vacío en las de tipo brand." },
         },
-        required: ["type", "text"],
+        required: ["type", "text", "topic"],
       },
     },
   },
@@ -145,7 +147,8 @@ Devuelve:
   - 10 "problem": describe una necesidad o problema concreto de su cliente ideal y pide a quién acudir o qué empresa recomienda.
   - 3 "comparison": compara tipos de proveedores o enfoques de la categoría, sin nombrar a la marca.
   - 3 "brand": preguntas directas sobre la marca por su nombre (qué es, si es buena opción, opiniones).
-  Solo las de tipo "brand" pueden mencionar a la marca. Ninguna pregunta debe mencionar a los competidores.`;
+  Solo las de tipo "brand" pueden mencionar a la marca. Ninguna pregunta debe mencionar a los competidores.
+  Agrupa las preguntas que no son "brand" en 4 a 6 temas (líneas de producto o necesidades del cliente, ej. "Tarjetas", "Crédito para negocios"), con al menos 3 preguntas por tema, y pon el tema en "topic".`;
 }
 
 async function draftWithGemini(input: SuggestInput, site: Awaited<ReturnType<typeof readSite>>, apiKey: string) {
@@ -175,7 +178,7 @@ async function draftWithGemini(input: SuggestInput, site: Awaited<ReturnType<typ
     aliases?: string[];
     summary?: string;
     competitors?: { name: string; domain: string }[];
-    prompts?: { type: PromptType; text: string }[];
+    prompts?: { type: PromptType; text: string; topic?: string }[];
   };
 }
 

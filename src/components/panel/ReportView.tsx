@@ -3,6 +3,7 @@ import { ENGINE_LABEL, TYPE_LABEL } from "@/lib/geo-visibility/report.ts";
 import { METHOD_NOTES } from "@/lib/geo-visibility/markdown.ts";
 import FanoutSection from "./FanoutSection";
 import SourcesSection from "./SourcesSection";
+import TopicHeatmap from "./TopicHeatmap";
 import { num, pct, range, Section, Stat } from "./report-ui";
 
 /** La medición anterior del mismo estudio, para comparar. */
@@ -319,6 +320,8 @@ export default function ReportView({
         </Section>
       )}
 
+      {show("competition") && report.competitors.length > 0 && <TopicHeatmap report={report} />}
+
       {show("fanout") && report.fanout && <FanoutSection fanout={report.fanout} brand={b} />}
 
       {show("sources") && report.sources && <SourcesSection sources={report.sources} brand={b} />}
@@ -354,7 +357,10 @@ export default function ReportView({
               {report.byPrompt.map((p) => {
                 return (
                   <tr key={p.id} className="border-t border-white/[0.06] align-top print:border-zinc-200">
-                    <td className="py-2.5 pr-3 text-zinc-300 print:text-zinc-800">{p.text}</td>
+                    <td className="py-2.5 pr-3 text-zinc-300 print:text-zinc-800">
+                      {p.text}
+                      {p.topic && <span className="block text-[11px] text-zinc-500 mt-0.5">{p.topic}</span>}
+                    </td>
                     <td className="py-2.5 pr-3 text-xs text-zinc-500 whitespace-nowrap">{TYPE_LABEL[p.type]}</td>
                     {engines.map((e) => {
                       const c = p.perEngine[e];

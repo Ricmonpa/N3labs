@@ -8,6 +8,9 @@ import { Bar, ENGINE_COLOR, num, pct, range, Section, SOURCE_META, Stat, Swatch 
 const PAGE = 12;
 
 /** De dónde sacan las IAs lo que dicen: tipos de sitio, dominios y cuánto cita cada IA. */
+/** Dominios de gobierno: comparten color con referencia, pero se nombran aparte. */
+const isGov = (host: string) => /(^|\.)(gob|gov)(\.[a-z]{2})?$/.test(host);
+
 export default function SourcesSection({ sources, brand }: { sources: SourceInsights; brand: string }) {
   const [type, setType] = useState<SourceType | "all">("all");
   const [shown, setShown] = useState(PAGE);
@@ -111,7 +114,7 @@ export default function SourcesSection({ sources, brand }: { sources: SourceInsi
                         <span className={`font-mono text-[13px] break-all ${d.type === "brand" ? "text-red-300" : "text-zinc-200 print:text-zinc-800"}`}>{d.domain}</span>
                       </span>
                       <span className="ml-[18px] text-[11px] text-zinc-500">
-                        {SOURCE_META[d.type].label}
+                        {d.type === "reference" && isGov(d.domain) ? "Gobierno" : SOURCE_META[d.type].label}
                         {d.entity && d.type !== "brand" ? ` · ${d.entity}` : ""}
                         {d.urls > 1 ? ` · ${d.urls} páginas` : ""}
                       </span>

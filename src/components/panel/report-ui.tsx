@@ -23,7 +23,7 @@ export const SOURCE_META: Record<SourceType, { label: string; color: string }> =
   blog: { label: "Blogs y guías", color: "#199e70" },
   store: { label: "Tiendas", color: "#c98500" },
   social: { label: "Redes y video", color: "#d55181" },
-  reference: { label: "Referencia y reseñas", color: "#9085e9" },
+  reference: { label: "Gobierno, referencia y reseñas", color: "#9085e9" },
   other: { label: "Empresas y otros sitios", color: "#6b6b66" },
 };
 

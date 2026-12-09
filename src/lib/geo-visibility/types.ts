@@ -21,7 +21,8 @@ export type Entity = {
 
 export type PromptType = "category" | "problem" | "comparison" | "brand";
 
-export type StudyPrompt = { id: string; type: PromptType; text: string };
+/** `topic` agrupa preguntas por línea de producto o necesidad (opcional). */
+export type StudyPrompt = { id: string; type: PromptType; text: string; topic?: string };
 
 export type Study = {
   name: string;
