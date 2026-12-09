@@ -43,6 +43,7 @@ export default function Nav() {
     { href: "/glosario", label: lang === "en" ? "Glossary" : "Glosario", hint: lang === "en" ? "GEO, AEO, fan-outs, tokens and more" : "GEO, AEO, fan-outs, tokens y más" },
     { href: "/articulos-geo", label: lang === "en" ? "Articles of interest" : "Artículos de interés", hint: lang === "en" ? "Reading by Engel Fonseca" : "Lecturas de Engel Fonseca" },
     { href: "/demo-geo", label: "N3 GeoTool", hint: lang === "en" ? "Full tool · sign-up" : "Herramienta completa · con registro" },
+    { href: lang === "en" ? "/geotest-en.html" : "/geotest.html", label: "GEO Fast Test", hint: lang === "en" ? "Quick free test" : "Prueba rápida gratis" },
   ];
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
