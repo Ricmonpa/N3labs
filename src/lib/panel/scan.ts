@@ -9,7 +9,8 @@ import { db } from "./db";
 import { getInvite, inviteUsable, useInvite } from "./invites";
 import { verifyKey, type ApiKeys } from "./keys";
 import { auditSite } from "./readability";
-import { createRun, createStudy, getRun, progress, setRunAudit } from "./store";
+import { createRun, createStudy, getRecords, getRun, progress, setRunAudit } from "./store";
+import { scoreAnswers, type ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import { suggestStudy } from "./suggest";
 import { kickRun } from "./worker";
 
@@ -236,6 +237,17 @@ export async function getScan(id: string, token: string, origin: string): Promis
   if (run.report?.responses.ok) return { status: "done", report: run.report };
   await sql`UPDATE geo_scans SET status = 'failed', error = 'run ended without answers' WHERE id = ${id}`;
   return { status: "failed" };
+}
+
+/** Las respuestas completas de un scan terminado, ya calificadas. Null si el token no coincide o no ha terminado. */
+export async function getScanAnswers(id: string, token: string): Promise<ScoredAnswer[] | null> {
+  const sql = await db();
+  const rows = (await sql`SELECT run_id FROM geo_scans WHERE id = ${id} AND token = ${token}`) as { run_id: string | null }[];
+  const runId = rows[0]?.run_id;
+  if (!runId) return null;
+  const run = await getRun(runId);
+  if (!run || run.status === "running") return null;
+  return scoreAnswers(run.study, await getRecords(runId));
 }
 
 export type ScanLead = {

@@ -667,7 +667,7 @@ export default function GeoAudit({
 
         {dashboard && report && scan?.status === "done" && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-            <GeoToolDashboard audit={report} report={scan.report} lang={lang} onReset={reset} sampleNote={c.sampleNote} />
+            <GeoToolDashboard audit={report} report={scan.report} lang={lang} onReset={reset} sampleNote={c.sampleNote} scan={scanRef} />
           </motion.div>
         )}
 

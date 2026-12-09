@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, Globe, Printer, RotateCcw, Calendar } from "lucide-react";
+import { useCallback, useState } from "react";
+import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, Globe, Printer, RotateCcw, Calendar } from "lucide-react";
+import type { ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
+import AnswersBrowser from "./AnswersBrowser";
 import type { AuditReport } from "@/lib/geo/audit";
 import type { Report } from "@/lib/geo-visibility/report.ts";
 import type { Lang } from "@/lib/translations";
@@ -11,6 +13,9 @@ import { ENGEL_CALENDLY } from "@/components/Calendly";
 
 type Tab = { id: string; label: string; icon: typeof Bot; parts?: ReportPart[] };
 
+/** Scan del que salió el informe: con él se piden las respuestas completas. */
+export type ScanRef = { id: string; token: string };
+
 /** Resultado del N3 GeoTool como tablero: menú de secciones y una sección a la vez. Al imprimir sale completo. */
 export default function GeoToolDashboard({
   audit,
@@ -18,12 +23,14 @@ export default function GeoToolDashboard({
   lang,
   onReset,
   sampleNote,
+  scan,
 }: {
   audit: AuditReport;
   report: Report;
   lang: Lang;
   onReset: () => void;
   sampleNote: string;
+  scan?: ScanRef | null;
 }) {
   const tabs: Tab[] = [
     { id: "summary", label: "Resumen", icon: LayoutDashboard, parts: ["summary"] },
@@ -34,9 +41,19 @@ export default function GeoToolDashboard({
       ? [{ id: "sources", label: "Fuentes", icon: Link2, parts: ["sources"] as ReportPart[] }]
       : []),
     { id: "prompts", label: "Preguntas", icon: ListChecks, parts: ["prompts", "method"] },
+    ...(scan ? [{ id: "answers", label: "Respuestas", icon: MessagesSquare }] : []),
     { id: "site", label: "Sitio técnico", icon: Globe },
   ];
   const [tab, setTab] = useState(tabs[0].id);
+  const loadAnswers = useCallback(async () => {
+    const res = await fetch(`/api/geo/scan/${scan!.id}/answers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: scan!.token }),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    return (await res.json()) as ScoredAnswer[];
+  }, [scan]);
   const current = tabs.find((t) => t.id === tab) ?? tabs[0];
 
   const go = (id: string) => {
@@ -83,6 +100,8 @@ export default function GeoToolDashboard({
               <ReportView report={report} audience="client" only={current.parts} />
               <p className="mt-3 text-xs text-zinc-500 leading-relaxed">{sampleNote}</p>
             </>
+          ) : current.id === "answers" ? (
+            <AnswersBrowser load={loadAnswers} brand={report.brand} />
           ) : (
             <Readability report={audit} lang={lang} />
           )}
