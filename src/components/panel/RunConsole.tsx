@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Download, Link2, Loader2, Printer, RotateCcw, Square, Trash2 } from "lucide-react";
+import { Check, Copy, Download, FileText, Link2, Loader2, Printer, RotateCcw, Square, Trash2 } from "lucide-react";
 import { renderMarkdown } from "@/lib/geo-visibility/markdown.ts";
 import { ENGINE_LABEL, type Report } from "@/lib/geo-visibility/report.ts";
 import type { EngineId } from "@/lib/geo-visibility/types.ts";
@@ -164,6 +165,11 @@ export default function RunConsole({
               <button type="button" onClick={downloadMarkdown} className={secondaryButton}>
                 <Download size={14} /> Markdown
               </button>
+              {!report.simulated && (
+                <Link href={`/panel/corridas/${runId}/propuesta`} className={secondaryButton}>
+                  <FileText size={14} /> Crear propuesta
+                </Link>
+              )}
               <button type="button" onClick={() => act(token ? "unshare" : "share")} className={secondaryButton}>
                 <Link2 size={14} /> {token ? "Desactivar link" : "Link para el cliente"}
               </button>
