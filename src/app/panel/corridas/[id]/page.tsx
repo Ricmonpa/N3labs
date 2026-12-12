@@ -7,15 +7,18 @@ import ReportView from "@/components/panel/ReportView";
 import AnswersExplorer from "@/components/panel/AnswersExplorer";
 import RunReadability from "@/components/panel/RunReadability";
 import { auditLang } from "@/lib/panel/readability";
+import Articles from "@/components/demo/Articles";
+import { articleQuestions } from "@/lib/geo-visibility/article.ts";
+import { listDrafts } from "@/lib/panel/drafts";
 import { UUID } from "@/lib/panel/http";
-import { getRun, previousRun, progress } from "@/lib/panel/store";
+import { getRun, previousRun, progress, studyKeyHints } from "@/lib/panel/store";
 
 export const dynamic = "force-dynamic";
 
 async function RunPage({ id }: { id: string }) {
   const run = UUID.test(id) ? await getRun(id) : null;
   if (!run) notFound();
-  const [{ answered, failed, errors }, previous] = await Promise.all([progress(id), previousRun(run)]);
+  const [{ answered, failed, errors }, previous, drafts, hints] = await Promise.all([progress(id), previousRun(run), listDrafts(run.study_id), studyKeyHints(run.study_id)]);
   const report = run.report?.responses.ok ? run.report : null;
   const date = new Date(run.created_at).toISOString().slice(0, 10);
   const fileName = `${run.study.name}-${date}`.replace(/[^\p{L}\p{N}-]+/gu, "-");
@@ -46,6 +49,11 @@ async function RunPage({ id }: { id: string }) {
           prompts={run.study.prompts}
           brandTerms={[run.study.brand.name, ...(run.study.brand.aliases ?? [])]}
         />
+      )}
+      {report && !report.simulated && (
+        <div className="print:hidden">
+          <Articles endpoint={`/api/panel/studies/${run.study_id}/drafts`} runId={id} questions={articleQuestions(report)} hints={hints} initial={drafts} />
+        </div>
       )}
       <h2 className="pt-6 text-xs font-semibold tracking-[0.2em] uppercase text-red-500">¿Te pueden leer?</h2>
       <RunReadability audit={run.audit} lang={auditLang(run.study)} startedAt={run.created_at} />

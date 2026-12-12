@@ -64,7 +64,7 @@ async function domainExists(domain: string) {
 }
 
 /** What the homepage says about the business, trimmed for a prompt. */
-async function readSite(rawUrl: string) {
+export async function readSite(rawUrl: string) {
   let url: URL;
   try {
     url = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);

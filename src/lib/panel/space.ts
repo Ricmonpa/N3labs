@@ -5,6 +5,7 @@ import type { EngineId } from "@/lib/geo-visibility/types.ts";
 import { ENGINE_IDS } from "@/lib/geo-visibility/study.ts";
 import { scoreAnswers, type ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import { db } from "./db";
+import { listDrafts, type Draft } from "./drafts";
 import { hintsOf, openKeys, sealKeys, verifyKey, type ApiKeys, type KeyHints } from "./keys";
 import type { AuditReport } from "@/lib/geo/audit";
 import { isAudit } from "./readability";
@@ -111,7 +112,7 @@ export async function getSpace(token: string): Promise<SpaceView | null> {
 }
 
 /** Comprueba que el estudio sea de ese espacio. */
-async function ownStudy(token: string, studyId: string): Promise<boolean> {
+export async function ownStudy(token: string, studyId: string): Promise<boolean> {
   const space = await getSpaceRow(token);
   if (!space || !/^[0-9a-f-]{36}$/i.test(studyId)) return false;
   const sql = await db();
@@ -125,6 +126,7 @@ export type SpaceBrandDetail = {
   running: { answered: number; total: number } | null;
   previous: { report: Report; date: string } | null;
   trend: TrendPoint[];
+  drafts: Draft[];
 };
 
 /** Una marca del espacio: la medición elegida (o la última terminada), la anterior y la tendencia. */
@@ -135,10 +137,11 @@ export async function getSpaceBrand(token: string, studyId: string, runId?: stri
   const pick = brand.runs.find((r) => r.id === runId && r.status === "done") ?? brand.runs.find((r) => r.status === "done" && r.visibility !== null);
   const runRow = pick ? await getRun(pick.id) : null;
   const live = brand.runs.find((r) => r.status === "running");
-  const [previous, trend, running] = await Promise.all([
+  const [previous, trend, running, drafts] = await Promise.all([
     runRow ? previousRun(runRow) : null,
     listTrend(studyId),
     live ? progress(live.id).then((p) => ({ answered: p.answered, total: live.total })) : null,
+    listDrafts(studyId),
   ]);
   return {
     brand,
@@ -146,6 +149,7 @@ export async function getSpaceBrand(token: string, studyId: string, runId?: stri
     running,
     previous,
     trend,
+    drafts,
   };
 }
 

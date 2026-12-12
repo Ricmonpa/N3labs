@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, Globe, Printer, RotateCcw, Calendar, LineChart } from "lucide-react";
+import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, PenLine, Globe, Printer, RotateCcw, Calendar, LineChart } from "lucide-react";
 import type { ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import AnswersBrowser from "./AnswersBrowser";
 import type { AuditReport } from "@/lib/geo/audit";
@@ -27,6 +27,7 @@ export default function GeoToolDashboard({
   answers,
   previous,
   trend,
+  articles,
 }: {
   /** Revisión técnica del sitio; puede faltar en mediciones guardadas. */
   audit: AuditReport | null;
@@ -39,6 +40,7 @@ export default function GeoToolDashboard({
   answers?: () => Promise<ScoredAnswer[]>;
   previous?: { report: Report; date: string };
   trend?: React.ReactNode;
+  articles?: React.ReactNode;
 }) {
   const tabs: Tab[] = [
     { id: "summary", label: "Resumen", icon: LayoutDashboard, parts: ["summary"] },
@@ -51,6 +53,7 @@ export default function GeoToolDashboard({
       : []),
     { id: "prompts", label: "Preguntas", icon: ListChecks, parts: ["prompts", "method"] },
     ...(scan || answers ? [{ id: "answers", label: "Respuestas", icon: MessagesSquare }] : []),
+    ...(articles ? [{ id: "articles", label: "Artículos", icon: PenLine }] : []),
     ...(audit ? [{ id: "site", label: "Sitio técnico", icon: Globe }] : []),
   ];
   const [tab, setTab] = useState(tabs[0].id);
@@ -115,6 +118,8 @@ export default function GeoToolDashboard({
             <AnswersBrowser load={loadAnswers} brand={report.brand} />
           ) : current.id === "trend" ? (
             trend
+          ) : current.id === "articles" ? (
+            articles
           ) : audit ? (
             <Readability report={audit} lang={lang} />
           ) : null}

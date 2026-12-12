@@ -303,7 +303,7 @@ function ChatView({
 }
 
 /** Markdown mínimo y seguro (sin HTML): títulos, listas, tablas, negritas y enlaces; resalta la marca. */
-function Markdown({ text, terms }: { text: string; terms: string[] }) {
+export function Markdown({ text, terms }: { text: string; terms: string[] }) {
   const highlight = useMemo(() => (terms.length ? new RegExp(`(${terms.map(escape).join("|")})`, "gi") : null), [terms]);
 
   const inline = (s: string, key: string) =>

@@ -8,6 +8,8 @@ import type { ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import { ENGINE_LABEL } from "@/lib/geo-visibility/report.ts";
 import type { EngineId } from "@/lib/geo-visibility/types.ts";
 import type { SpaceBrandDetail } from "@/lib/panel/space";
+import { articleQuestions } from "@/lib/geo-visibility/article.ts";
+import Articles from "./Articles";
 import GeoToolDashboard from "./GeoToolDashboard";
 import TrendChart from "@/components/panel/TrendChart";
 import { Section } from "@/components/panel/report-ui";
@@ -101,6 +103,16 @@ export default function SpaceBrandView({ token, detail }: { token: string; detai
         answers={answers}
         previous={previous ?? undefined}
         trend={trendTab}
+        articles={
+          <Articles
+            endpoint="/api/geo/space"
+            base={{ token, studyId: brand.id }}
+            runId={run.id}
+            questions={articleQuestions(run.report)}
+            hints={brand.keyHints}
+            initial={detail.drafts}
+          />
+        }
       />
     </>
   );

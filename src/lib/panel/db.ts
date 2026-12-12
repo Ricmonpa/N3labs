@@ -105,17 +105,18 @@ async function ensureSchema(sql: ReturnType<typeof neon>) {
   await sql`ALTER TABLE geo_studies ADD COLUMN IF NOT EXISTS space_id uuid REFERENCES geo_spaces(id) ON DELETE SET NULL`;
   await sql`ALTER TABLE geo_scans ADD COLUMN IF NOT EXISTS space_id uuid`;
   await sql`CREATE INDEX IF NOT EXISTS geo_studies_space_idx ON geo_studies (space_id)`;
-  // Links de un solo uso que el equipo comparte con un prospecto.
-  await sql`CREATE TABLE IF NOT EXISTS geo_invites (
-    token text PRIMARY KEY,
-    label text NOT NULL,
-    max_uses int NOT NULL DEFAULT 1,
-    uses int NOT NULL DEFAULT 0,
-    used_by text,
-    used_at timestamptz,
-    created_by text NOT NULL,
+  // Borradores de artículos para las preguntas donde la marca no aparece.
+  await sql`CREATE TABLE IF NOT EXISTS geo_drafts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    study_id uuid NOT NULL REFERENCES geo_studies(id) ON DELETE CASCADE,
+    prompt_id text NOT NULL,
+    prompt text NOT NULL,
+    engine text NOT NULL,
+    text text NOT NULL,
+    citations jsonb NOT NULL DEFAULT '[]'::jsonb,
     created_at timestamptz NOT NULL DEFAULT now()
   )`;
+  await sql`CREATE INDEX IF NOT EXISTS geo_drafts_study_idx ON geo_drafts (study_id, created_at DESC)`;
 }
 
 /** Tagged-template SQL client; creates the tables on first use. */
