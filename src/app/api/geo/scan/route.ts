@@ -5,7 +5,7 @@ import { cleanKeys, ScanError, startScan } from "@/lib/panel/scan";
 // Drafting the study (reading the site + a model call with web search) runs after the response.
 export const maxDuration = 300;
 
-type Body = { url?: unknown; name?: unknown; email?: unknown; lang?: unknown; country?: unknown; keys?: unknown; space?: unknown };
+type Body = { url?: unknown; name?: unknown; email?: unknown; lang?: unknown; country?: unknown; keys?: unknown; saveKeys?: unknown; space?: unknown };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -27,6 +27,7 @@ export async function POST(request: Request) {
           country: str(body?.country, 2),
           ip,
           keys: cleanKeys(body?.keys),
+          saveKeys: body?.saveKeys === true,
           space: str(body?.space, 80) || undefined,
         },
         new URL(request.url).origin,

@@ -4,6 +4,9 @@ import { GoogleGenAI } from "@google/genai";
 import { safeFetch } from "@/lib/geo/safeFetch";
 import { elementTexts, findTags, metaContent, removeNonContent, stripToText } from "@/lib/geo/html";
 import type { PromptType, Study, StudyPrompt } from "@/lib/geo-visibility/types.ts";
+import { ENGINES } from "@/lib/geo-visibility/engines/index.ts";
+import { ENGINE_IDS } from "@/lib/geo-visibility/study.ts";
+import type { ApiKeys } from "./keys";
 import { classifySite, industryPrompts } from "@/lib/geo-visibility/catalog.ts";
 
 export type SuggestInput = {
@@ -15,8 +18,8 @@ export type SuggestInput = {
   timezone?: string;
   /** Si la industria está en el catálogo, arma el estudio sin IA (preguntas y competidores fijos). */
   catalogFirst?: boolean;
-  /** Llave de Gemini del cliente. Sin ella no se usa IA para armar las preguntas. */
-  geminiKey?: string;
+  /** Llaves del cliente. Con cualquiera de ellas la IA arma las preguntas; Gemini primero, porque acepta formato fijo. */
+  keys?: ApiKeys;
 };
 
 export type Suggestion = {
@@ -151,7 +154,45 @@ Devuelve:
   Agrupa las preguntas que no son "brand" en 4 a 6 temas (líneas de producto o necesidades del cliente, ej. "Tarjetas", "Crédito para negocios"), con al menos 3 preguntas por tema, y pon el tema en "topic".`;
 }
 
-async function draftWithGemini(input: SuggestInput, site: Awaited<ReturnType<typeof readSite>>, apiKey: string) {
+type ModelDraft = {
+  brandName: string;
+  aliases?: string[];
+  summary?: string;
+  competitors?: { name: string; domain: string }[];
+  prompts?: { type: PromptType; text: string; topic?: string }[];
+};
+
+function parseDraft(text: string): ModelDraft {
+  return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as ModelDraft;
+}
+
+const PROMPT_TYPES: PromptType[] = ["category", "problem", "comparison", "brand"];
+
+/** Arma el estudio con la IA que el cliente tenga. Las que no son Gemini reciben el formato por escrito. */
+async function draftWithAI(input: SuggestInput, site: Awaited<ReturnType<typeof readSite>>): Promise<ModelDraft> {
+  const keys = input.keys ?? {};
+  let last: unknown;
+  for (const e of ENGINE_IDS.filter((x) => keys[x]).sort((a, b) => Number(b === "gemini") - Number(a === "gemini"))) {
+    try {
+      let draft: ModelDraft;
+      if (e === "gemini") draft = await draftWithGemini(input, site, keys.gemini!);
+      else {
+        const ask = `${instructions(input, site)}\n\nResponde solo con un objeto JSON válido que cumpla este esquema, sin texto antes ni después y sin citas dentro de los valores:\n${JSON.stringify(SCHEMA)}`;
+        const market = { country: input.country, city: input.city, region: input.city, timezone: input.timezone, language: input.language };
+        draft = parseDraft((await ENGINES[e].ask(ask, market, keys[e])).text);
+      }
+      draft.prompts = (draft.prompts ?? []).filter((p) => p?.text?.trim() && PROMPT_TYPES.includes(p.type));
+      if (draft.prompts.length >= 5) return draft;
+      last = new Error(`${e}: preguntas insuficientes`);
+    } catch (err) {
+      console.error(`suggestStudy: ${e} draft failed`, err);
+      last = err;
+    }
+  }
+  throw last;
+}
+
+async function draftWithGemini(input: SuggestInput, site: Awaited<ReturnType<typeof readSite>>, apiKey: string): Promise<ModelDraft> {
   const client = new GoogleGenAI({ apiKey });
   const request = {
     model: process.env.GEMINI_MODEL ?? "gemini-3.8-flash",
@@ -172,14 +213,7 @@ async function draftWithGemini(input: SuggestInput, site: Awaited<ReturnType<typ
       for (const block of step.content ?? []) if (block.type === "text") text += block.text;
     }
   }
-  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-  return JSON.parse(json) as {
-    brandName: string;
-    aliases?: string[];
-    summary?: string;
-    competitors?: { name: string; domain: string }[];
-    prompts?: { type: PromptType; text: string; topic?: string }[];
-  };
+  return parseDraft(text);
 }
 
 function templatePrompts(brand: string, what: string, where: string): { type: PromptType; text: string }[] {
@@ -233,9 +267,9 @@ export async function suggestStudy(input: SuggestInput): Promise<Suggestion> {
     }
   }
 
-  if (input.geminiKey) {
+  if (Object.values(input.keys ?? {}).some(Boolean)) {
     try {
-      const draft = await draftWithGemini(input, site, input.geminiKey);
+      const draft = await draftWithAI(input, site);
       const brandName = draft.brandName?.trim() || fallbackName;
       const seen = new Set([site.domain]);
       const candidates = (draft.competitors ?? [])
@@ -268,7 +302,7 @@ export async function suggestStudy(input: SuggestInput): Promise<Suggestion> {
       warnings.push("No se pudo generar la propuesta con IA; se usó una plantilla para que la ajustes.");
     }
   } else {
-    warnings.push("Sin llave de Gemini del cliente: se usó una plantilla para que la ajustes.");
+    warnings.push("Sin llave del cliente: se usó una plantilla para que la ajustes.");
   }
 
   return {

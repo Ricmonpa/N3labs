@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, Loader2, RotateCcw } from "lucide-react";
 import type { ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import { ENGINE_LABEL } from "@/lib/geo-visibility/report.ts";
 import type { EngineId } from "@/lib/geo-visibility/types.ts";
 import type { SpaceBrandDetail } from "@/lib/panel/space";
 import { articleQuestions } from "@/lib/geo-visibility/article.ts";
 import Articles from "./Articles";
+import LiveRun from "./LiveRun";
 import GeoToolDashboard from "./GeoToolDashboard";
 import TrendChart from "@/components/panel/TrendChart";
 import { Section } from "@/components/panel/report-ui";
@@ -29,16 +30,56 @@ async function post<T>(body: unknown): Promise<T> {
 /** Tablero de una marca del espacio, con la pestaña Tendencia (gráfica, mediciones y medición mensual). */
 export default function SpaceBrandView({ token, detail }: { token: string; detail: SpaceBrandDetail }) {
   const router = useRouter();
-  const { brand, run, running, previous, trend } = detail;
+  const { brand, run, running, problem, previous, trend } = detail;
+  const [starting, setStarting] = useState(false);
+  const [measureError, setMeasureError] = useState("");
+  const saved = ENGINES.filter((e) => brand.keyHints[e]);
+
+  // Con llave guardada se mide aquí mismo; sin ella, se pide en el formulario con el sitio ya puesto.
+  const measure = async () => {
+    if (running || starting) return;
+    if (!saved.length) return router.push(`/scan-geo?modo=llave&sitio=${encodeURIComponent(brand.domain)}`);
+    const n = run ? run.report.prompts * 3 * saved.length : 0;
+    if (!confirm(`Medir ${brand.name} otra vez con tu llave guardada (${saved.map((e) => ENGINE_LABEL[e]).join(", ")}).${n ? ` Son ${n} respuestas: unos US$${(n * USD_PER_ANSWER).toFixed(2)} en tu cuenta.` : ""}`)) return;
+    setStarting(true);
+    setMeasureError("");
+    try {
+      await post({ token, action: "measure", studyId: brand.id });
+      router.push(`/geotool/${token}/${brand.id}`);
+      router.refresh();
+    } catch (err) {
+      setMeasureError((err as Error).message === "rate_limited" ? "Ya mediste esta marca varias veces hoy. Intenta mañana." : "No se pudo arrancar la medición. Intenta de nuevo.");
+    } finally {
+      setStarting(false);
+    }
+  };
 
   // Mientras mide, refresca la página para ver el avance y el resultado al terminar.
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => router.refresh(), 5000);
+    const t = setInterval(() => router.refresh(), 4000);
     return () => clearInterval(t);
   }, [running, router]);
 
   const answers = useCallback(() => post<ScoredAnswer[]>({ token, action: "answers", runId: run?.id }), [token, run?.id]);
+
+  const notice = !running && (problem || measureError) && (
+    <div role="alert" className="mb-5 rounded-xl border border-amber-400/30 bg-amber-400/[0.06] px-4 py-3 text-sm text-amber-100">
+      <p className="flex items-center gap-2 font-semibold">
+        <AlertTriangle size={15} className="shrink-0 text-amber-300" /> {measureError || "La última medición no obtuvo respuestas"}
+      </p>
+      {!measureError && (
+        <>
+          <p className="mt-1 text-amber-100/80">Casi siempre es la llave o el saldo de la cuenta.</p>
+          {problem?.errors.map((e) => (
+            <p key={e.engine + e.error} className="mt-1 font-mono text-xs text-amber-100/70 [overflow-wrap:anywhere]">
+              {ENGINE_LABEL[e.engine]}: {e.error.slice(0, 240)}
+            </p>
+          ))}
+        </>
+      )}
+    </div>
+  );
 
   const runningBanner = running && (
     <p className="mb-5 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/[0.06] px-4 py-3 text-sm text-amber-200">
@@ -49,8 +90,22 @@ export default function SpaceBrandView({ token, detail }: { token: string; detai
   if (!run) {
     return (
       <>
-        <h1 className="text-2xl font-black text-white">{brand.name}</h1>
-        <div className="mt-6">{runningBanner || <p className="text-zinc-400">Esta marca aún no tiene una medición terminada.</p>}</div>
+        {running ? (
+          <LiveRun brand={brand.name} running={running} />
+        ) : (
+          <>
+            <h1 className="mb-6 text-2xl font-black text-white">{brand.name}</h1>
+            {notice || <p className="text-zinc-400">Esta marca aún no tiene una medición terminada.</p>}
+            <button
+              type="button"
+              onClick={measure}
+              disabled={starting}
+              className="mt-2 inline-flex items-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-sm font-semibold px-5 py-2.5"
+            >
+              {starting ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />} Volver a intentar
+            </button>
+          </>
+        )}
       </>
     );
   }
@@ -93,12 +148,14 @@ export default function SpaceBrandView({ token, detail }: { token: string; detai
   return (
     <>
       {runningBanner}
+      {notice}
       <GeoToolDashboard
         key={run.id}
         audit={run.audit}
         report={run.report}
         lang="es"
-        onReset={() => router.push("/scan-geo?modo=llave")}
+        onReset={measure}
+        resetLabel={running ? "Midiendo…" : starting ? "Arrancando…" : "Volver a medir"}
         sampleNote={`Medición del ${date(run.at)}: ${run.report.prompts} preguntas, ${run.report.runsPerPrompt} veces cada una. Cada número trae su rango probable.`}
         answers={answers}
         previous={previous ?? undefined}
@@ -205,7 +262,7 @@ function Tracking({ token, detail, prompts }: { token: string; detail: SpaceBran
                   spellCheck={false}
                   value={keys[e] ?? ""}
                   onChange={(ev) => setKeys((k) => ({ ...k, [e]: ev.target.value }))}
-                  placeholder="Pega tu llave de API"
+                  placeholder={hints[e] ? `Guardada ${hints[e]}` : "Pega tu llave de API"}
                   disabled={busy}
                   className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-white/25"
                 />
@@ -223,6 +280,11 @@ function Tracking({ token, detail, prompts }: { token: string; detail: SpaceBran
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : <CalendarClock size={14} />} Activar medición mensual
           </button>
+          {Object.keys(hints).length > 0 && (
+            <button type="button" onClick={() => save(false)} disabled={busy} className="ml-3 text-sm text-zinc-400 hover:text-white disabled:opacity-50">
+              Borrar mis llaves guardadas
+            </button>
+          )}
         </form>
       )}
     </Section>

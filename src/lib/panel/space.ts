@@ -1,15 +1,18 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { after } from "next/server";
 import type { Report } from "@/lib/geo-visibility/report.ts";
-import type { EngineId } from "@/lib/geo-visibility/types.ts";
+import { taskKey } from "@/lib/geo-visibility/execute.ts";
+import type { EngineId, RunRecord } from "@/lib/geo-visibility/types.ts";
 import { ENGINE_IDS } from "@/lib/geo-visibility/study.ts";
 import { scoreAnswers, type ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import { db } from "./db";
 import { listDrafts, type Draft } from "./drafts";
 import { hintsOf, openKeys, sealKeys, verifyKey, type ApiKeys, type KeyHints } from "./keys";
 import type { AuditReport } from "@/lib/geo/audit";
-import { isAudit } from "./readability";
-import { getRecords, getRun, listTrend, previousRun, progress, setTracking, type Tracking, type TrendPoint } from "./store";
+import { auditLang, auditRun, isAudit, siteOf } from "./readability";
+import { kickRun } from "./worker";
+import { createRun, getRecords, getRun, getStudy, listTrend, previousRun, progress, setTracking, studyKeys, type RunError, type Tracking, type TrendPoint } from "./store";
 
 /**
  * Espacio de un cliente del N3 GeoTool: se entra con una liga privada, sin contraseña, y agrupa
@@ -21,6 +24,8 @@ import { getRecords, getRun, listTrend, previousRun, progress, setTracking, type
 const TOKEN = /^[A-Za-z0-9_-]{20,}$/;
 /** Repeticiones por pregunta en la medición mensual: igual que el scan. */
 const TRACKING_RUNS = 3;
+/** Mediciones que una marca puede arrancar al día desde su espacio: frena clics repetidos que gastarían su saldo. */
+const RUNS_PER_DAY = 5;
 
 export type SpaceRow = { id: string; token: string; name: string; email: string; created_at: string };
 
@@ -120,10 +125,15 @@ export async function ownStudy(token: string, studyId: string): Promise<boolean>
   return rows.length > 0;
 }
 
+export type LiveAnswer = Pick<ScoredAnswer, "engine" | "prompt" | "run" | "mentioned" | "competitors">;
+
 export type SpaceBrandDetail = {
   brand: SpaceBrand;
   run: { id: string; at: string; report: Report; audit: AuditReport | null } | null;
-  running: { answered: number; total: number } | null;
+  /** La medición en curso, con las últimas respuestas para verla avanzar. */
+  running: { answered: number; total: number; latest: LiveAnswer[] } | null;
+  /** Por qué falló la última medición, si no dejó resultado. */
+  problem: { runId: string; errors: RunError[] } | null;
   previous: { report: Report; date: string } | null;
   trend: TrendPoint[];
   drafts: Draft[];
@@ -140,17 +150,57 @@ export async function getSpaceBrand(token: string, studyId: string, runId?: stri
   const [previous, trend, running, drafts] = await Promise.all([
     runRow ? previousRun(runRow) : null,
     listTrend(studyId),
-    live ? progress(live.id).then((p) => ({ answered: p.answered, total: live.total })) : null,
+    live ? liveRun(live.id, live.total) : null,
     listDrafts(studyId),
   ]);
+  // La más reciente terminó sin ninguna respuesta válida: casi siempre es la llave o el saldo.
+  const newest = brand.runs[0];
+  const problem = newest && newest.status !== "running" && newest.visibility === null ? { runId: newest.id, errors: (await progress(newest.id)).errors } : null;
   return {
     brand,
     run: runRow?.report?.responses.ok ? { id: runRow.id, at: runRow.created_at, report: runRow.report, audit: isAudit(runRow.audit) ? runRow.audit : null } : null,
     running,
+    problem,
     previous,
     trend,
     drafts,
   };
+}
+
+async function liveRun(runId: string, total: number) {
+  const sql = await db();
+  const [run, { answered }, rows] = await Promise.all([
+    getRun(runId),
+    progress(runId),
+    sql`SELECT record FROM geo_responses WHERE run_id = ${runId} AND ok ORDER BY created_at DESC LIMIT 6` as unknown as Promise<{ record: RunRecord }[]>,
+  ]);
+  if (!run) return null;
+  const scored = new Map(scoreAnswers(run.study, rows.map((r) => r.record)).map((a) => [taskKey(a.engine, a.promptId, a.run), a]));
+  const latest = rows.flatMap((r) => {
+    const a = scored.get(r.record.key);
+    return a ? [{ engine: a.engine, prompt: a.prompt, run: a.run, mentioned: a.mentioned, competitors: a.competitors }] : [];
+  });
+  return { answered, total, latest };
+}
+
+/** Vuelve a medir la marca con sus mismas preguntas y las llaves que el cliente tiene guardadas. */
+export async function measureAgain(token: string, studyId: string, origin: string): Promise<void> {
+  if (!(await ownStudy(token, studyId))) throw new SpaceError("not_found");
+  const study = await getStudy(studyId);
+  if (!study) throw new SpaceError("not_found");
+  const keys = await studyKeys(studyId);
+  const engines = ENGINE_IDS.filter((e) => keys[e]);
+  if (!engines.length) throw new SpaceError("no_keys");
+  const sql = await db();
+  const [recent] = (await sql`
+    SELECT count(*) FILTER (WHERE status = 'running')::int AS live, count(*)::int AS today
+    FROM geo_runs WHERE study_id = ${studyId} AND created_at > now() - interval '24 hours'`) as { live: number; today: number }[];
+  if (recent.live) return;
+  if (recent.today >= RUNS_PER_DAY) throw new SpaceError("rate_limited");
+  const runId = await createRun(study, { engines, runs: TRACKING_RUNS, simulated: false, keys }, study.created_by);
+  const site = siteOf(study.data);
+  if (site) after(() => auditRun(runId, site, auditLang(study.data)));
+  await kickRun(runId, origin);
 }
 
 export async function spaceAnswers(token: string, runId: string): Promise<ScoredAnswer[] | null> {
@@ -161,7 +211,7 @@ export async function spaceAnswers(token: string, runId: string): Promise<Scored
 }
 
 export class SpaceError extends Error {
-  constructor(public code: "not_found" | "invalid_key" | "no_keys") {
+  constructor(public code: "not_found" | "invalid_key" | "no_keys" | "rate_limited") {
     super(code);
   }
 }

@@ -13,7 +13,7 @@ export const POST = panelRoute(async ({ request }) => {
   const body = await readJson<Body>(request);
   const url = str(body?.url, 500);
   if (!url) return fail(422, "invalid_url");
-  const { gemini } = cleanKeys(body?.keys);
+  const keys = cleanKeys(body?.keys);
   try {
     return ok(
       await suggestStudy({
@@ -23,9 +23,9 @@ export const POST = panelRoute(async ({ request }) => {
         country: str(body?.country, 2) || "MX",
         language: str(body?.language, 20) || "es-MX",
         timezone: str(body?.timezone, 60) || undefined,
-        geminiKey: gemini,
-        // Sin llave de Gemini, el catálogo es mejor punto de partida que una plantilla genérica.
-        catalogFirst: !gemini,
+        keys,
+        // Sin llave, el catálogo es mejor punto de partida que una plantilla genérica.
+        catalogFirst: !Object.keys(keys).length,
       }),
     );
   } catch (err) {

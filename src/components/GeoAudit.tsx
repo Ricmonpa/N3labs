@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Radar,
@@ -37,12 +38,13 @@ const HISTORY_MAX = 10;
 type HistoryEntry = { site: string; at: number; report: AuditReport; scan: ScanRef };
 
 type ScanRef = { id: string; token: string };
+/** `home`: la página de la marca en el espacio del cliente. */
 type ScanState =
   | { status: "starting" }
   | { status: "preparing" }
-  | { status: "running"; answered: number; total: number }
-  | { status: "done"; report: Report }
-  | { status: "failed"; reason?: string };
+  | { status: "running"; answered: number; total: number; home?: string }
+  | { status: "done"; report: Report; home?: string }
+  | { status: "failed"; reason?: string; home?: string };
 
 const copy = {
   es: {
@@ -74,7 +76,7 @@ const copy = {
     scanRunningHint: "Cada pregunta va tres veces, porque la IA no siempre responde igual. Puedes quedarte aquí: el resultado aparece solo.",
     answers: "respuestas",
     buildingTitle: "Estamos armando tu diagnóstico",
-    buildingHint: "Las dos partes se entregan juntas, para que veas el panorama completo. Le hacemos 78 preguntas reales a la IA, así que toma entre 4 y 7 minutos.",
+    buildingHint: "Las dos partes se entregan juntas, para que veas el panorama completo. Le pedimos unas 80 respuestas a la IA, así que toma entre 4 y 7 minutos.",
     buildingStep1: "Revisión técnica de tu sitio",
     buildingStep1Done: "Lista",
     buildingStep2: "Qué responde la IA sobre ti",
@@ -84,6 +86,7 @@ const copy = {
     scanReasons: {
       rate_limited: "Ya hiciste varios diagnósticos hoy.",
       invalid_key: "Una de tus llaves de API no funcionó; revisa que esté completa y activa.",
+      draft_failed: "La IA de tu llave no pudo armar las preguntas. No medimos, para no gastar tu saldo en un resultado que no sirve.",
     } as Record<string, string>,
     keysTitle: "Tu llave de API (para medir si te recomiendan)",
     keyPlaceholder: "Pega tu llave",
@@ -95,9 +98,11 @@ const copy = {
     keyRequired: "Pega al menos una llave de API: con este acceso la medición corre con tu cuenta.",
     keysRequiredTitle: "Tu llave de API (obligatoria)",
     keysText:
-      "La revisión técnica de tu sitio no necesita llave. Para medir si te recomiendan, las preguntas corren con tu cuenta del proveedor. Pega la llave de una o varias IAs: Gemini, ChatGPT, Claude o Perplexity. Son 78 respuestas por cada IA que pongas. Si incluyes la de Gemini, también la usamos para armar las preguntas cuando tu industria no está en nuestro catálogo. La llave se guarda cifrada mientras corre y se borra al terminar.",
+      "La revisión técnica de tu sitio no necesita llave. Para medir si te recomiendan, las preguntas corren con tu cuenta del proveedor. Pega la llave de una o varias IAs: Gemini, ChatGPT, Claude o Perplexity. Son unas 80 respuestas por cada IA que pongas. Si tu industria no está en nuestro catálogo, también la usamos para armar las preguntas. Se guarda cifrada mientras corre y se borra al terminar, salvo que elijas guardarla.",
+    saveKeys: "Guardar mi llave cifrada",
+    saveKeysText: "Para escribir artículos y volver a medir sin pegarla otra vez. La borras cuando quieras desde tu espacio.",
     sampleNote:
-      "Muestra: 26 preguntas, tres veces cada una, en las IAs que aparecen arriba. Es una foto de hoy, no un promedio, y por eso cada número trae su rango probable.",
+      "Muestra: cada pregunta, tres veces, en las IAs que aparecen arriba. Es una foto de hoy, no un promedio, y por eso cada número trae su rango probable.",
     nextTitle: "Mídelo en los cuatro motores, cada mes",
     nextText:
       "El estudio de N3 mide ChatGPT, Claude, Perplexity y Gemini con más preguntas y repeticiones, te dice qué fuentes consulta la IA antes de responder y te entrega el plan para aparecer.",
@@ -145,7 +150,7 @@ const copy = {
     scanRunningHint: "Each question runs three times, because AI doesn't always answer the same way. You can stay here: the result shows up on its own.",
     answers: "answers",
     buildingTitle: "We're putting your audit together",
-    buildingHint: "Both parts are delivered together, so you see the whole picture. We ask AI 78 real questions, so it takes 4 to 7 minutes.",
+    buildingHint: "Both parts are delivered together, so you see the whole picture. We ask AI for about 80 answers, so it takes 4 to 7 minutes.",
     buildingStep1: "Technical check of your site",
     buildingStep1Done: "Done",
     buildingStep2: "What AI says about you",
@@ -155,6 +160,7 @@ const copy = {
     scanReasons: {
       rate_limited: "You've already run several audits today.",
       invalid_key: "One of your API keys didn't work; check that it's complete and active.",
+      draft_failed: "The AI on your key couldn't write the questions. We didn't measure, so your balance isn't spent on a useless result.",
     } as Record<string, string>,
     keysTitle: "Your API key (to measure if AI recommends you)",
     keyPlaceholder: "Paste your key",
@@ -166,9 +172,11 @@ const copy = {
     keyRequired: "Paste at least one API key: with this access the measurement runs on your account.",
     keysRequiredTitle: "Your API key (required)",
     keysText:
-      "The technical check needs no key. To measure whether AI recommends you, the questions run on your provider account. Paste the key for one or more AIs: Gemini, ChatGPT, Claude or Perplexity. It's 78 answers per AI you add. If you include Gemini, we also use it to draft the questions when your industry isn't in our catalog. The key is stored encrypted while it runs and deleted when it finishes.",
+      "The technical check needs no key. To measure whether AI recommends you, the questions run on your provider account. Paste the key for one or more AIs: Gemini, ChatGPT, Claude or Perplexity. It's about 80 answers per AI you add. If your industry isn't in our catalog, we also use it to draft the questions. The key is stored encrypted while it runs and deleted when it finishes, unless you choose to keep it.",
+    saveKeys: "Keep my key, encrypted",
+    saveKeysText: "To write articles and measure again without pasting it. Delete it any time from your space.",
     sampleNote:
-      "Sample: 26 questions, three times each, on the AIs listed above. A snapshot of today, not an average, which is why every number comes with its likely range.",
+      "Sample: each question, three times, on the AIs listed above. A snapshot of today, not an average, which is why every number comes with its likely range.",
     nextTitle: "Measure it on all four engines, every month",
     nextText:
       "N3's study measures ChatGPT, Claude, Perplexity and Gemini with more questions and repetitions, shows which sources the AI checks before answering, and gives you the plan to show up.",
@@ -310,12 +318,14 @@ export default function GeoAudit({
 }: { /** N3 GeoTool: sin llave no arranca. En /geo, sin llave solo se hace la revisión técnica. */ keyRequired?: boolean; initialUrl?: string } = {}) {
   const { lang } = useLanguage();
   const c = copy[lang];
+  const router = useRouter();
 
   const [url, setUrl] = useState(initialUrl);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [country, setCountry] = useState(lang === "en" ? "US" : "MX");
   const [keys, setKeys] = useState<Record<string, string>>({});
+  const [saveKeys, setSaveKeys] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [report, setReport] = useState<AuditReport | null>(null);
@@ -336,8 +346,10 @@ export default function GeoAudit({
     const lead = readJson<{ name?: string; email?: string }>(ACCESS_KEY) ?? readJson<{ name?: string; email?: string }>(PROMPTER_KEY);
     if (lead?.name) setName(lead.name);
     if (lead?.email) setEmail(lead.email);
-    if (keyRequired) setHistory(readJson<HistoryEntry[]>(HISTORY_KEY) ?? []);
-    setSpace(readJson<string>(SPACE_KEY));
+    const mySpace = readJson<string>(SPACE_KEY);
+    setSpace(mySpace);
+    // Con espacio, las mediciones viven ahí; la lista del navegador queda para las de antes.
+    if (keyRequired && !mySpace) setHistory(readJson<HistoryEntry[]>(HISTORY_KEY) ?? []);
     // En el N3 GeoTool cada medición corre en vivo: nunca se retoma nada guardado.
     const last = initialUrl || keyRequired ? null : readJson<{ report: AuditReport; scan: ScanRef | null; at?: number }>(LAST_KEY);
     if (last?.report && last.at && Date.now() - last.at < RESUME_MS) {
@@ -348,6 +360,14 @@ export default function GeoAudit({
       }
     }
   }, []);
+
+  /** Si la medición no arranca, se vuelve al formulario con lo ya escrito y el motivo. */
+  const backToForm = (reason?: string) => {
+    setReport(null);
+    setScan(null);
+    setScanRef(null);
+    setError(`${(reason && c.scanReasons[reason]) || c.scanFailed} ${reason === "rate_limited" ? "" : c.scanFailedHint}`.trim());
+  };
 
   // Poll the visibility study until it's done.
   useEffect(() => {
@@ -365,6 +385,11 @@ export default function GeoAudit({
         if (res.status === 404) return setScan({ status: "failed" });
         if (res.ok) {
           const data = (await res.json()) as ScanState;
+          if (keyRequired) {
+            // La medición se sigue y se queda en el espacio del cliente, no en esta página.
+            if (data.status !== "starting" && data.status !== "preparing" && data.home) return router.replace(data.home);
+            if (data.status === "failed") return backToForm(data.reason);
+          }
           setScan(data);
           if (data.status === "done" || data.status === "failed") return;
         }
@@ -393,12 +418,14 @@ export default function GeoAudit({
           lang,
           country,
           keys: Object.fromEntries(Object.entries(keys).filter(([, v]) => v.trim())),
+          saveKeys,
           ...(space ? { space } : {}),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setScan({ status: "failed", reason: data.error });
+        if (keyRequired) backToForm(data.error);
+        else setScan({ status: "failed", reason: data.error });
         return null;
       }
       if (typeof data.space === "string") {
@@ -408,7 +435,8 @@ export default function GeoAudit({
       setScanRef({ id: data.id, token: data.token });
       return { id: data.id, token: data.token };
     } catch {
-      setScan({ status: "failed" });
+      if (keyRequired) backToForm();
+      else setScan({ status: "failed" });
       return null;
     }
   };
@@ -455,7 +483,7 @@ export default function GeoAudit({
       // Sin llave no se le pregunta nada a la IA: solo queda la revisión técnica.
       const ref = hasKey ? await startScan(audit.finalUrl) : null;
       writeJson(LAST_KEY, { report: audit, scan: ref, at: Date.now() });
-      if (keyRequired && ref) {
+      if (keyRequired && ref && !readJson<string>(SPACE_KEY)) {
         const next = [{ site: audit.finalUrl, at: Date.now(), report: audit, scan: ref }, ...history].slice(0, HISTORY_MAX);
         setHistory(next);
         writeJson(HISTORY_KEY, next);
@@ -492,7 +520,7 @@ export default function GeoAudit({
   return (
     <section className="relative px-6 pt-32 pb-24 grid-bg">
       <div
-        className="absolute top-24 left-1/2 -translate-x-1/2 w-[520px] h-[380px] rounded-full blur-[140px] pointer-events-none print:hidden"
+        className="absolute top-24 left-1/2 -translate-x-1/2 w-[520px] max-w-full h-[380px] rounded-full blur-[140px] pointer-events-none print:hidden"
         style={{ background: "rgba(220, 38, 38, 0.08)" }}
       />
 
@@ -509,7 +537,7 @@ export default function GeoAudit({
             {keyRequired && space && (
               <div className="mt-8 glass rounded-2xl p-4 sm:p-6 flex flex-wrap items-center gap-3">
                 <FolderLock size={18} className="text-red-400 shrink-0" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[14rem] flex-1">
                   <h2 className="text-sm font-bold text-white">Tu espacio</h2>
                   <p className="text-xs text-zinc-500">Todas tus marcas, su tendencia y la medición mensual. Guarda la liga: con ella entras desde cualquier dispositivo.</p>
                 </div>
@@ -644,6 +672,14 @@ export default function GeoAudit({
                     </label>
                   ))}
                 </div>
+                {keyRequired && (
+                  <label className="mt-3 mb-1 flex items-start gap-2.5 cursor-pointer">
+                    <input type="checkbox" checked={saveKeys} onChange={(e) => setSaveKeys(e.target.checked)} disabled={loading} className="mt-0.5 h-4 w-4 shrink-0 accent-red-600" />
+                    <span className="text-xs leading-relaxed">
+                      <span className="font-semibold text-zinc-200">{c.saveKeys}</span> <span className="text-zinc-500">{c.saveKeysText}</span>
+                    </span>
+                  </label>
+                )}
               </details>
               <button
                 type="submit"
@@ -657,7 +693,7 @@ export default function GeoAudit({
             </form>
 
             {error && (
-              <p role="alert" className="mt-4 text-sm text-red-400">
+              <p role="alert" ref={(el) => el?.scrollIntoView({ block: "center" })} className="mt-4 rounded-xl border border-red-500/40 bg-red-500/[0.06] px-4 py-3 text-sm text-red-300">
                 {error}
               </p>
             )}

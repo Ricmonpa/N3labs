@@ -181,6 +181,28 @@ export function buildReport(study: Study, lines: RunRecord[]) {
   const citedInstead = countDomains(unbranded.filter((s) => !s.cited[0]));
   const topCited = countDomains(scored);
 
+  // Sitio × marca: cuando la IA cita este sitio, ¿a quién nombra? Es coincidencia, no causa.
+  const perSite = new Map<string, Scored[]>();
+  for (const s of unbranded) {
+    for (const h of new Set(s.rec.answer!.citations.map((c) => hostOf(c.url)))) {
+      if (!h || hostMatches(h, ["vertexaisearch.cloud.google.com"])) continue;
+      perSite.set(h, [...(perSite.get(h) ?? []), s]);
+    }
+  }
+  const bySource = [...perSite.entries()]
+    .filter(([, rows]) => rows.length >= 3)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 10)
+    .map(([domain, rows]) => ({ domain, cells: entities.map((_, i) => rate(rows.filter((s) => s.mentioned[i]).length, rows.length)) }));
+
+  // Páginas de la marca que las IAs enlazan, sin parámetros para no contar la misma dos veces.
+  const pages = new Map<string, number>();
+  for (const s of scored) {
+    const mine = s.rec.answer!.citations.filter((c) => hostMatches(hostOf(c.url) ?? "", study.brand.domains));
+    for (const u of new Set(mine.map((c) => c.url.split(/[?#]/)[0].replace(/\/$/, "")))) pages.set(u, (pages.get(u) ?? 0) + 1);
+  }
+  const ownPages = [...pages.entries()].map(([url, answers]) => ({ url, answers })).sort((a, b) => b.answers - a.answers).slice(0, 20);
+
   const costs = ok.map((r) => r.answer!.costUsd).filter((c): c is number => typeof c === "number");
 
   const report = {
@@ -205,6 +227,8 @@ export function buildReport(study: Study, lines: RunRecord[]) {
     byType,
     byPrompt,
     byTopic,
+    bySource,
+    ownPages,
     citedWhenBrandIsNot: citedInstead,
     topCitedDomains: topCited,
     fanout: fanoutInsights(study, ok),

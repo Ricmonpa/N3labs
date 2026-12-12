@@ -124,7 +124,7 @@ export default function SourcesSection({ sources, brand }: { sources: SourceInsi
                     <td className="py-2 pr-3">
                       <span className="flex gap-1">
                         {d.engines.map((e) => (
-                          <span key={e} title={ENGINE_LABEL[e]}>
+                          <span key={e} className="relative" title={ENGINE_LABEL[e]}>
                             <Swatch color={ENGINE_COLOR[e]} />
                             <span className="sr-only">{ENGINE_LABEL[e]}</span>
                           </span>

@@ -14,8 +14,9 @@ function escapeRegex(s: string): string {
  * v3: el informe suma búsquedas internas de la IA, fuentes por tipo y lugar frente a la competencia.
  * v4: gob.mx y dominios de gobierno sin subdominio cuentan como referencia.
  * v5: el informe suma la visibilidad por tema (byTopic).
+ * v6: el informe suma qué marcas nombra la IA cuando cita cada sitio (bySource) y tus páginas enlazadas (ownPages).
  */
-export const MATCHER_VERSION = 5;
+export const MATCHER_VERSION = 6;
 
 const COUNTRY_SUFFIX = /\s+(?:de\s+)?(?:m[eé]xico|mx)$/i;
 

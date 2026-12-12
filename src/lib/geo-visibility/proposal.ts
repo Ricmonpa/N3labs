@@ -8,7 +8,8 @@ import { ENGINE_LABEL, TYPE_LABEL, type Rate, type Report } from "./report.ts";
  */
 export type ProposalTopic = { label: string; mine: Rate; leader: string; best: Rate; clear: boolean; questions: string[] };
 export type ProposalEvidence = { id: string; engine: string; prompt: string; excerpt: string; competitors: string[] };
-export type ProposalAction = { title: string; text: string };
+/** `goto`: la sección del tablero donde se trabaja esa acción. */
+export type ProposalAction = { title: string; text: string; goto: "articles" | "sources" | "site" | "trend" };
 
 export type Proposal = {
   brand: string;
@@ -51,7 +52,11 @@ function excerptOf(text: string, competitor: string, max = 620): string {
   return start > 0 ? `[…] ${cut}` : cut;
 }
 
-export const list = (items: string[]) => (items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);
+/** "a, b y c"; "e" antes de sonido i ("automatización e IA"). */
+export const list = (items: string[]) => {
+  const last = items[items.length - 1] ?? "";
+  return items.length < 2 ? last : `${items.slice(0, -1).join(", ")} ${/^[“"¿¡(]*h?[ií](?![aeou])/i.test(last) || /^IA\b/.test(last) ? "e" : "y"} ${last}`;
+};
 const isGov = (host: string) => /(^|\.)(gob|gov)(\.[a-z]{2})?$/.test(host);
 
 export function buildProposal(report: Report, answers: ScoredAnswer[], audit: AuditReport | null): Proposal {
@@ -105,6 +110,7 @@ export function buildProposal(report: Report, answers: ScoredAnswer[], audit: Au
   if (focus.length) {
     const qs = focus.flatMap((t) => t.questions.slice(0, 1)).map((q) => `“${q}”`);
     actions.push({
+      goto: "articles",
       title: by === "topic" ? `Contenido para ${list(focus.map((t) => t.label))}` : "Contenido para las preguntas donde no apareces",
       text: qs.length
         ? `Páginas en tu sitio que respondan de forma directa las preguntas donde hoy no apareces, como ${list(qs)}.`
@@ -114,6 +120,7 @@ export function buildProposal(report: Report, answers: ScoredAnswer[], audit: Au
   const sites = report.citedWhenBrandIsNot.filter((d) => !d.competitor && !isGov(d.domain)).slice(0, 5);
   if (sites.length) {
     actions.push({
+      goto: "sources",
       title: "Presencia en los sitios que la IA consulta",
       text: `Buscar que hablen de ${brand} los sitios que la IA enlazó en lugar del tuyo: ${list(sites.map((d) => `${d.domain} (${d.runs} ${d.runs === 1 ? "respuesta" : "respuestas"})`))}.`,
     });
@@ -121,11 +128,12 @@ export function buildProposal(report: Report, answers: ScoredAnswer[], audit: Au
   const fails = (audit?.categories ?? []).flatMap((c) => c.checks).filter((c) => c.status === "fail").sort((a, b) => b.max - a.max).slice(0, 3);
   if (fails.length || citation.rate < 0.5) {
     actions.push({
+      goto: "site",
       title: "Tu sitio, listo para que la IA lo lea y lo cite",
       text: `La IA enlazó tu sitio en ${citation.hits} de ${citation.n} respuestas.${fails.length ? ` La revisión técnica encontró por corregir: ${list(fails.map((f) => f.label))}.` : ""}`,
     });
   }
-  actions.push({ title: "Volver a medir cada mes", text: "Las mismas preguntas en las mismas IAs, para ver con datos si el trabajo está moviendo tu visibilidad." });
+  actions.push({ goto: "trend", title: "Volver a medir cada mes", text: "Las mismas preguntas en las mismas IAs, para ver con datos si el trabajo está moviendo tu visibilidad." });
 
   return {
     brand,

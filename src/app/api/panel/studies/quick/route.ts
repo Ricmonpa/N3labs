@@ -39,8 +39,7 @@ export const POST = panelRoute(async ({ request, session }) => {
         country: str(body?.country, 2) || "MX",
         language,
         timezone: str(body?.timezone, 60) || undefined,
-        geminiKey: keys.gemini,
-        catalogFirst: !keys.gemini,
+        keys,
       }),
       auditSite(url, language.toLowerCase().startsWith("en") ? "en" : "es"),
     ]);

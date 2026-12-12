@@ -167,7 +167,7 @@ export default function FanoutSection({ fanout, brand }: { fanout: FanoutInsight
                     <td className="py-2 pr-3">
                       <span className="flex gap-1">
                         {q.engines.map((e) => (
-                          <span key={e} title={ENGINE_LABEL[e]} className="inline-flex items-center">
+                          <span key={e} title={ENGINE_LABEL[e]} className="relative inline-flex items-center">
                             <Swatch color={ENGINE_COLOR[e]} />
                             <span className="sr-only">{ENGINE_LABEL[e]}</span>
                           </span>

@@ -8,7 +8,7 @@ import { internalStepToken } from "./auth";
 import { db } from "./db";
 import { verifyKey, type ApiKeys } from "./keys";
 import { auditSite } from "./readability";
-import { createRun, createStudy, getRecords, getRun, getStudy, progress, setRunAudit } from "./store";
+import { addStudyKeys, createRun, createStudy, getRecords, getRun, getStudy, progress, setRunAudit } from "./store";
 import { ensureSpace, spaceStudyFor } from "./space";
 import { scoreAnswers, type ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import { suggestStudy } from "./suggest";
@@ -25,11 +25,12 @@ export class ScanError extends Error {
   }
 }
 
+/** `home`: la página de la marca en el espacio del cliente; ahí se sigue la medición y queda el resultado. */
 export type ScanView =
   | { status: "preparing" }
-  | { status: "running"; answered: number; total: number }
-  | { status: "done"; report: Report }
-  | { status: "failed" };
+  | { status: "running"; answered: number; total: number; home?: string }
+  | { status: "done"; report: Report; home?: string }
+  | { status: "failed"; reason?: string; home?: string };
 
 type ScanRow = {
   id: string;
@@ -38,6 +39,8 @@ type ScanRow = {
   run_id: string | null;
   email: string;
   created_at: string;
+  error: string | null;
+  space: string | null;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -86,7 +89,7 @@ export function cleanKeys(raw: unknown): ApiKeys {
 }
 
 export async function startScan(
-  input: { url: string; name: string; email: string; lang: "es" | "en"; country?: string; ip: string; keys: ApiKeys; space?: string },
+  input: { url: string; name: string; email: string; lang: "es" | "en"; country?: string; ip: string; keys: ApiKeys; saveKeys?: boolean; space?: string },
   origin: string,
 ) {
   const site = domainOf(input.url.trim());
@@ -118,7 +121,7 @@ export async function startScan(
     VALUES (${token}, ${site.domain}, ${site.url}, ${input.name.trim().slice(0, 120)}, ${email}, ${input.ip}, ${input.lang}, ${market}, true, ${space.id})
     RETURNING id`) as { id: string }[];
 
-  after(() => prepare(row.id, site, input.lang, market, email, origin, keys, space.id));
+  after(() => prepare(row.id, site, input.lang, market, email, origin, keys, input.saveKeys === true, space.id));
   return { id: row.id, token, space: space.token };
 }
 
@@ -131,6 +134,7 @@ async function prepare(
   email: string,
   origin: string,
   keys: ApiKeys,
+  saveKeys: boolean,
   spaceId: string,
 ) {
   const sql = await db();
@@ -140,6 +144,7 @@ async function prepare(
     const existing = await spaceStudyFor(spaceId, site.domain, SCAN_MARKETS[market].country);
     const known = existing ? await getStudy(existing) : null;
     if (known) {
+      if (saveKeys) await addStudyKeys(known.id, keys);
       const engines: EngineId[] = ENGINE_IDS.filter((e) => keys[e]);
       const audit = await auditSite(url, lang);
       const runId = await createRun(known, { engines, runs: RUNS, simulated: false, keys }, `scan:${email}`);
@@ -161,16 +166,19 @@ async function prepare(
         country: SCAN_MARKETS[market].country,
         language: SCAN_MARKETS[market].language,
         catalogFirst: true,
-        // Las preguntas se arman con su llave de Gemini; sin ella, con el catálogo o una plantilla.
-        geminiKey: keys.gemini,
+        keys,
       }),
       auditSite(url, lang),
     ]);
+
+    // Una plantilla mediría preguntas genéricas y gastaría su saldo en un resultado que no sirve.
+    if (suggestion.source === "template") throw new Error(`draft_failed: ${suggestion.warnings.join(" ")}`);
 
     const owner = `scan:${email}`;
     const engines: EngineId[] = ENGINE_IDS.filter((e) => keys[e]);
     const study = await createStudy({ ...suggestion.study, runs: RUNS, engines }, owner);
     await sql`UPDATE geo_studies SET space_id = ${spaceId} WHERE id = ${study.id}`;
+    if (saveKeys) await addStudyKeys(study.id, keys);
     const runId = await createRun(study, { engines, runs: RUNS, simulated: false, keys }, owner);
     await setRunAudit(runId, audit);
     await sql`UPDATE geo_scans SET status = 'running', run_id = ${runId} WHERE id = ${scanId}`;
@@ -190,11 +198,13 @@ async function prepare(
 export async function getScan(id: string, token: string, origin: string): Promise<ScanView | null> {
   const sql = await db();
   const rows = (await sql`
-    SELECT id, token, status, run_id, email, created_at FROM geo_scans WHERE id = ${id} AND token = ${token}`) as ScanRow[];
+    SELECT s.id, s.token, s.status, s.run_id, s.email, s.created_at, s.error, p.token AS space
+    FROM geo_scans s LEFT JOIN geo_spaces p ON p.id = s.space_id
+    WHERE s.id = ${id} AND s.token = ${token}`) as ScanRow[];
   const scan = rows[0];
   if (!scan) return null;
 
-  if (scan.status === "failed") return { status: "failed" };
+  if (scan.status === "failed") return { status: "failed", ...(scan.error?.includes("draft_failed") ? { reason: "draft_failed" } : {}) };
 
   if (scan.status === "preparing") {
     const stale = Date.now() - new Date(scan.created_at).getTime() > PREPARE_TIMEOUT_MIN * 60_000;
@@ -206,15 +216,17 @@ export async function getScan(id: string, token: string, origin: string): Promis
   const run = scan.run_id ? await getRun(scan.run_id) : null;
   if (!run) return { status: "failed" };
 
+  const home = scan.space ? `/geotool/${scan.space}/${run.study_id}` : undefined;
   if (run.status === "running") {
     await kickRun(run.id, origin);
     const { answered } = await progress(run.id);
-    return { status: "running", answered, total: run.total };
+    return { status: "running", answered, total: run.total, home };
   }
 
-  if (run.report?.responses.ok) return { status: "done", report: run.report };
+  if (run.report?.responses.ok) return { status: "done", report: run.report, home };
   await sql`UPDATE geo_scans SET status = 'failed', error = 'run ended without answers' WHERE id = ${id}`;
-  return { status: "failed" };
+  // Corrió y nada contestó: en el espacio se ve qué respondió el proveedor.
+  return { status: "failed", home };
 }
 
 /** Las respuestas completas de un scan terminado, ya calificadas. Null si el token no coincide o no ha terminado. */

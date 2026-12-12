@@ -3,6 +3,7 @@ import { ENGINE_LABEL, TYPE_LABEL } from "@/lib/geo-visibility/report.ts";
 import { METHOD_NOTES } from "@/lib/geo-visibility/markdown.ts";
 import FanoutSection from "./FanoutSection";
 import SourcesSection from "./SourcesSection";
+import SourceBrandMap from "./SourceBrandMap";
 import TopicHeatmap from "./TopicHeatmap";
 import { num, pct, range, Section, Stat } from "./report-ui";
 
@@ -35,6 +36,7 @@ function Delta({ now, before, date }: { now: Rate; before: Rate | undefined; dat
 function Scoreboard({ report, previous }: { report: Report; previous?: PreviousRun }) {
   const b = report.brand.name;
   const vis = report.overall.unbranded.mention;
+  const cite = report.overall.unbranded.citation;
   const sov = report.shareOfVoice[0];
   const prevDate = previous ? shortDate(previous.date) : "";
   const prevStanding = previous?.report.standing;
@@ -84,10 +86,17 @@ function Scoreboard({ report, previous }: { report: Report; previous?: PreviousR
         foot={sov ? `${sov.mentions} menciones de ${b}, entre ${report.shareOfVoice.length} marcas` : undefined}
       />
       <Stat
-        label="Marcas por respuesta"
-        value={report.brandsPerAnswer != null ? num(report.brandsPerAnswer) : "—"}
-        hint="Cuántas marcas del estudio nombra la IA en cada respuesta"
-        foot={`Opciones del estudio que la IA nombra en cada respuesta`}
+        label="Enlaza tu sitio"
+        value={cite.n ? pct(cite.rate) : "—"}
+        hint="Respuestas con un link a un dominio de la marca, en preguntas que no la nombran"
+        foot={
+          <>
+            <span className="block">
+              {cite.hits} de {cite.n} respuestas · rango {range(cite)}
+            </span>
+            {previous && <Delta now={cite} before={previous.report.overall.unbranded.citation} date={prevDate} />}
+          </>
+        }
       />
     </div>
   );
@@ -192,7 +201,7 @@ export default function ReportView({
         </div>
       )}
 
-      {show("summary") && <header className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-red-950/30 to-transparent p-5 sm:p-7 print:border-zinc-300 print:bg-white">
+      {show("summary") && <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-red-950/30 to-transparent p-5 sm:p-7 print:border-zinc-300 print:bg-white">
         <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-red-500">Estudio de visibilidad en IA</p>
         <h1 className="mt-1 text-2xl sm:text-3xl font-black text-white print:text-black">{b}</h1>
         <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 text-sm">
@@ -209,11 +218,23 @@ export default function ReportView({
           ))}
         </dl>
         <p className="mt-4 text-xs text-zinc-500">Generado el {new Date(report.generatedAt).toLocaleDateString("es-MX", { dateStyle: "long" })}</p>
-      </header>}
+      </div>}
 
       {show("summary") && report.standing !== undefined && <Scoreboard report={report} previous={previous} />}
 
-      {show("summary") && <Section
+      {show("summary") && only && report.competitors.length > 0 && (
+        <Section title="A quién recomiendan las IAs" intro={`Qué tanto mencionan a cada marca cuando el cliente no nombra a nadie.${report.brandsPerAnswer ? ` En cada respuesta nombran, en promedio, ${num(report.brandsPerAnswer)} marcas del estudio.` : ""}`}>
+          {report.shareOfVoice
+            .map((x, i) => ({ ...x, isBrand: i === 0 }))
+            .sort((x, y) => y.overall.rate - x.overall.rate || Number(y.isBrand) - Number(x.isBrand))
+            .map((x) => (
+              <RateBar key={x.name} label={x.name} rate={x.overall} emphasis={x.isBrand} />
+            ))}
+          <Legend />
+        </Section>
+      )}
+
+      {show("summary") && !(only && report.competitors.length > 0) && <Section
         eyebrow="La cifra principal"
         title={`¿Las IAs recomiendan a ${b} cuando el cliente no la nombra?`}
         intro="Preguntas como las haría alguien que busca una solución y todavía no conoce la marca. Es lo que mide si las IAs te traen clientes nuevos."
@@ -325,6 +346,8 @@ export default function ReportView({
       {show("fanout") && report.fanout && <FanoutSection fanout={report.fanout} brand={b} />}
 
       {show("sources") && report.sources && <SourcesSection sources={report.sources} brand={b} />}
+
+      {show("sources") && <SourceBrandMap report={report} />}
 
       {show("sources") && report.citedWhenBrandIsNot.length > 0 && (
         <Section

@@ -2,7 +2,7 @@ import { NotConfiguredError } from "@/lib/panel/db";
 import { fail, ok, readJson } from "@/lib/panel/http";
 import { cleanKeys } from "@/lib/panel/scan";
 import { DraftError, deleteDraft, writeDraft } from "@/lib/panel/drafts";
-import { ownStudy, SpaceError, setSpaceTracking, spaceAnswers } from "@/lib/panel/space";
+import { measureAgain, ownStudy, SpaceError, setSpaceTracking, spaceAnswers } from "@/lib/panel/space";
 
 // Escribir un artículo con búsqueda web tarda uno o dos minutos.
 export const maxDuration = 300;
@@ -23,6 +23,9 @@ export async function POST(request: Request) {
       }
       case "tracking":
         return ok(await setSpaceTracking(token, str(body?.studyId), body?.on === true, cleanKeys(body?.keys)));
+      case "measure":
+        await measureAgain(token, str(body.studyId), new URL(request.url).origin);
+        return ok({ ok: true });
       case "draft":
       case "draft-delete": {
         const studyId = str(body.studyId);
@@ -38,7 +41,7 @@ export async function POST(request: Request) {
         return fail(400, "invalid_action");
     }
   } catch (err) {
-    if (err instanceof SpaceError) return fail(err.code === "not_found" ? 404 : 422, err.code);
+    if (err instanceof SpaceError) return fail(err.code === "not_found" ? 404 : err.code === "rate_limited" ? 429 : 422, err.code);
     if (err instanceof DraftError) return fail(err.code === "not_found" ? 404 : 422, err.code, { detail: err.detail });
     if (err instanceof NotConfiguredError) return fail(503, "unavailable");
     console.error("geo space action failed", err);

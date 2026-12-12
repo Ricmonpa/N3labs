@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, PenLine, Globe, Printer, RotateCcw, Calendar, LineChart } from "lucide-react";
 import type { ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import AnswersBrowser from "./AnswersBrowser";
+import NextSteps from "./NextSteps";
 import type { AuditReport } from "@/lib/geo/audit";
 import type { Report } from "@/lib/geo-visibility/report.ts";
 import type { Lang } from "@/lib/translations";
@@ -22,6 +23,7 @@ export default function GeoToolDashboard({
   report,
   lang,
   onReset,
+  resetLabel = "Nueva medición",
   sampleNote,
   scan,
   answers,
@@ -34,6 +36,7 @@ export default function GeoToolDashboard({
   report: Report;
   lang: Lang;
   onReset: () => void;
+  resetLabel?: string;
   sampleNote: string;
   scan?: ScanRef | null;
   /** Otra forma de pedir las respuestas (espacio del cliente), en lugar del scan. */
@@ -67,7 +70,7 @@ export default function GeoToolDashboard({
     return (await res.json()) as ScoredAnswer[];
   }, [scan]);
   const loadAnswers = answers ?? fromScan;
-  const site = audit?.finalUrl ?? (report.brand.domains[0] ? `https://${report.brand.domains[0]}` : report.brand.name);
+  const site = (audit?.finalUrl ?? report.brand.domains[0] ?? report.brand.name).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   const current = tabs.find((t) => t.id === tab) ?? tabs[0];
 
   const go = (id: string) => {
@@ -80,7 +83,7 @@ export default function GeoToolDashboard({
       <div className="grid lg:grid-cols-[13rem_minmax(0,1fr)] gap-6 print:hidden">
         <nav aria-label="Secciones del informe" className="min-w-0 lg:sticky lg:top-28 lg:self-start">
           <p className="hidden lg:block font-mono text-sm text-white break-all mb-4">{site}</p>
-          <ul className="flex lg:flex-col gap-1 overflow-x-auto -mx-1 px-1 pb-1 lg:pb-0">
+          <ul className="flex lg:flex-col gap-1 overflow-x-auto [scrollbar-width:none] -mx-1 px-1 pb-1 lg:pb-0">
             {tabs.map((t) => {
               const active = t.id === current.id;
               const Icon = t.icon;
@@ -103,7 +106,7 @@ export default function GeoToolDashboard({
           </ul>
 
           <div className="hidden lg:flex flex-col gap-2 mt-6 pt-6 border-t border-white/[0.06]">
-            <Actions onReset={onReset} />
+            <Actions onReset={onReset} label={resetLabel} />
           </div>
         </nav>
 
@@ -112,6 +115,11 @@ export default function GeoToolDashboard({
           {current.parts ? (
             <>
               <ReportView report={report} audience="client" only={current.parts} previous={previous} />
+              {current.id === "summary" && (
+                <div className="mt-5">
+                  <NextSteps report={report} audit={audit} tabs={tabs.map((t) => t.id)} go={go} />
+                </div>
+              )}
               <p className="mt-3 text-xs text-zinc-500 leading-relaxed">{sampleNote}</p>
             </>
           ) : current.id === "answers" ? (
@@ -138,24 +146,25 @@ export default function GeoToolDashboard({
           </div>
 
           <div className="lg:hidden flex flex-wrap gap-3 mt-5">
-            <Actions onReset={onReset} />
+            <Actions onReset={onReset} label={resetLabel} />
           </div>
         </div>
       </div>
 
       {/* Al imprimir (o guardar PDF) sale el informe completo, no solo la pestaña abierta. */}
-      <div className="hidden print:block">
-        <p className="font-mono text-lg break-all mb-6">{site}</p>
-        {audit && <Readability report={audit} lang={lang} />}
-        <div className="mt-8">
-          <ReportView report={report} audience="client" previous={previous} />
-        </div>
+      <div className="print-doc hidden print:block">
+        <ReportView report={report} audience="client" previous={previous} />
+        {audit && (
+          <div className="mt-8">
+            <Readability report={audit} lang={lang} />
+          </div>
+        )}
       </div>
     </>
   );
 }
 
-function Actions({ onReset }: { onReset: () => void }) {
+function Actions({ onReset, label }: { onReset: () => void; label: string }) {
   return (
     <>
       <button
@@ -172,7 +181,7 @@ function Actions({ onReset }: { onReset: () => void }) {
         className="inline-flex items-center gap-2 rounded-lg border border-white/10 hover:border-red-500/50 text-zinc-300 text-sm font-semibold px-4 py-2 transition-colors"
       >
         <RotateCcw size={15} />
-        Nueva medición
+        {label}
       </button>
     </>
   );

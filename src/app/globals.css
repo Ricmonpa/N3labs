@@ -140,3 +140,52 @@ body {
     -webkit-backdrop-filter: none;
   }
 }
+
+/* Informe guardado como PDF: la pantalla es oscura y el papel blanco, así que los claros pasan a tinta. */
+@media print {
+  html:has(.print-doc),
+  body:has(.print-doc) {
+    background: #fff !important;
+  }
+  .print-doc {
+    color: #18181b;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-doc [class*="text-white"],
+  .print-doc [class*="text-zinc-1"],
+  .print-doc [class*="text-zinc-2"],
+  .print-doc [class*="text-zinc-3"] {
+    color: #18181b !important;
+  }
+  .print-doc [class*="text-zinc-4"],
+  .print-doc [class*="text-zinc-5"],
+  .print-doc [class*="text-zinc-6"],
+  .print-doc [class*="text-slate-"] {
+    color: #52525b !important;
+  }
+  .print-doc [class*="text-red-"] {
+    color: #b91c1c !important;
+  }
+  .print-doc [class*="text-emerald-"] {
+    color: #047857 !important;
+  }
+  .print-doc [class*="text-amber-"] {
+    color: #b45309 !important;
+  }
+  .print-doc .glass,
+  .print-doc [class*="bg-white/"]:not([class*="print:bg-"]),
+  .print-doc [class*="bg-black/"]:not([class*="print:bg-"]),
+  .print-doc [class*="bg-gradient-"] {
+    background: #fff !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+  .print-doc [class*="border-white/"],
+  .print-doc .glass {
+    border-color: #d4d4d8 !important;
+  }
+  .print-doc [class*="rounded-full"][class*="bg-white/"] {
+    background: #f4f4f5 !important;
+  }
+}

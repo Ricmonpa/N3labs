@@ -90,6 +90,12 @@ export async function setStudyKey(id: string, engine: EngineId, key: string | nu
   return hintsOf(keys);
 }
 
+/** Guarda cifradas las llaves que mandó el cliente, junto a las que ya tuviera el estudio. */
+export async function addStudyKeys(id: string, keys: ApiKeys) {
+  const sql = await db();
+  await sql`UPDATE geo_studies SET api_keys = ${sealKeys({ ...(await studyKeys(id)), ...keys })} WHERE id = ${id}`;
+}
+
 export async function setTracking(id: string, tracking: Tracking | null) {
   const sql = await db();
   await sql`UPDATE geo_studies SET tracking = ${tracking ? JSON.stringify(tracking) : null}::jsonb WHERE id = ${id}`;
