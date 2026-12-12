@@ -6,7 +6,7 @@ import { KeyRound, Loader2, X } from "lucide-react";
 import type { EngineId } from "@/lib/geo-visibility/types.ts";
 import { api, cardClass, inputClass, secondaryButton } from "./api";
 
-export type KeyEngine = { id: EngineId; label: string; serverKey: boolean };
+export type KeyEngine = { id: EngineId; label: string };
 
 const WHERE: Record<EngineId, string> = {
   openai: "platform.openai.com → API keys",
@@ -15,7 +15,7 @@ const WHERE: Record<EngineId, string> = {
   perplexity: "perplexity.ai → Settings → API",
 };
 
-/** Llaves de API del cliente: con ellas, sus mediciones las paga su cuenta y no la de N3. */
+/** Llaves de API del cliente: sin ellas el estudio no mide, porque N3 no pone llaves. */
 export default function StudyKeys({ studyId, engines, initial }: { studyId: string; engines: KeyEngine[]; initial: Partial<Record<EngineId, string>> }) {
   const router = useRouter();
   const [hints, setHints] = useState(initial);
@@ -47,7 +47,7 @@ export default function StudyKeys({ studyId, engines, initial }: { studyId: stri
         <div>
           <h2 className="text-base font-bold text-white">Llaves del cliente</h2>
           <p className="mt-1 text-sm text-zinc-400 leading-relaxed">
-            Si el cliente pone su propia llave, las mediciones de este estudio se cobran en su cuenta y no en la de N3. Se guardan cifradas y aquí solo se ven los últimos 4 caracteres.
+            Las mediciones corren con la llave del cliente y se cobran en su cuenta. Se guardan cifradas y aquí solo se ven los últimos 4 caracteres.
           </p>
         </div>
       </div>
@@ -60,8 +60,6 @@ export default function StudyKeys({ studyId, engines, initial }: { studyId: stri
                 <span className="text-sm text-emerald-400">
                   Llave del cliente <span className="font-mono text-zinc-400">{hints[e.id]}</span>
                 </span>
-              ) : e.serverKey ? (
-                <span className="text-sm text-zinc-400">Usa la llave de N3</span>
               ) : (
                 <span className="text-sm text-zinc-500">Sin llave</span>
               )}

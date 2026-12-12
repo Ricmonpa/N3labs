@@ -30,10 +30,11 @@ export const perplexityEngine: Engine = {
   envKey: "PERPLEXITY_API_KEY",
   model: MODEL,
   async ask(prompt: string, market: Market, apiKey?: string): Promise<EngineAnswer> {
+    if (!apiKey) throw new Error("Falta la llave de API del cliente");
     const res = await fetch(ENDPOINT, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey ?? process.env.PERPLEXITY_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({

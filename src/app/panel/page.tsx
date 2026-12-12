@@ -3,26 +3,22 @@ import Gate from "@/components/panel/Gate";
 import NewStudyWizard from "@/components/panel/NewStudyWizard";
 import { RunList } from "@/components/panel/RunList";
 import DeleteStudyButton from "@/components/panel/DeleteStudyButton";
-import InviteLinks from "@/components/panel/InviteLinks";
 import LeadList from "@/components/panel/LeadList";
 import GeoToolLeads from "@/components/panel/GeoToolLeads";
 import { listGeoToolLeads } from "@/lib/panel/geotool";
 import { listScanLeads } from "@/lib/panel/scan";
-import { listInvites } from "@/lib/panel/invites";
-import { engineAvailability } from "@/lib/geo-visibility/engines/index.ts";
+import { engineList } from "@/lib/geo-visibility/engines/index.ts";
 import { listRuns, listStudies, MAX_CALLS_PER_RUN } from "@/lib/panel/store";
 
 export const dynamic = "force-dynamic";
 
 async function Dashboard() {
-  const [studies, runs, invites, leads, toolLeads] = await Promise.all([
+  const [studies, runs, leads, toolLeads] = await Promise.all([
     listStudies(),
     listRuns(undefined, 10),
-    listInvites(),
     listScanLeads(),
     listGeoToolLeads(),
   ]);
-  const engines = engineAvailability().map(({ id, label, model, hasKey }) => ({ id, label, model, hasKey }));
   return (
     <div className="space-y-8">
       <div>
@@ -34,7 +30,7 @@ async function Dashboard() {
 
       <LeadList leads={leads} />
 
-      <NewStudyWizard aiAvailable={!!process.env.GEMINI_API_KEY} engines={engines} maxCalls={MAX_CALLS_PER_RUN} />
+      <NewStudyWizard engines={engineList()} maxCalls={MAX_CALLS_PER_RUN} />
 
       <section>
         <h2 className="text-xs font-semibold tracking-[0.18em] uppercase text-zinc-500 mb-3">Clientes</h2>
@@ -66,8 +62,6 @@ async function Dashboard() {
           </div>
         )}
       </section>
-
-      <InviteLinks invites={invites} />
 
       {runs.length > 0 && (
         <section>

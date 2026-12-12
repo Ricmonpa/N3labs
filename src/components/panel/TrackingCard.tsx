@@ -8,7 +8,7 @@ import { api, cardClass, inputClass, labelClass, primaryButton, secondaryButton 
 
 type Every = "weekly" | "monthly";
 export type TrackingValue = { every: Every; engines: EngineId[]; runs: number } | null;
-export type TrackingEngine = { id: EngineId; label: string; clientKey: boolean; serverKey: boolean };
+export type TrackingEngine = { id: EngineId; label: string; clientKey: boolean };
 
 const EVERY: Record<Every, string> = { weekly: "Cada semana", monthly: "Cada mes" };
 
@@ -29,7 +29,7 @@ export default function TrackingCard({
   lastRun: string | null;
 }) {
   const router = useRouter();
-  const usable = engines.filter((e) => e.clientKey || e.serverKey);
+  const usable = engines.filter((e) => e.clientKey);
   const [every, setEvery] = useState<Every>(initial?.every ?? "weekly");
   const [selected, setSelected] = useState<EngineId[]>(initial?.engines ?? usable.map((e) => e.id));
   const [runs, setRuns] = useState(initial?.runs ?? 3);
@@ -39,7 +39,6 @@ export default function TrackingCard({
 
   const chosen = usable.filter((e) => selected.includes(e.id));
   const calls = promptCount * chosen.length * runs;
-  const paidByN3 = chosen.filter((e) => !e.clientKey);
   const days = every === "weekly" ? 7 : 30;
   const next = initial && lastRun ? new Date(new Date(lastRun).getTime() + (initial.every === "weekly" ? 7 : 30) * 86_400_000) : null;
 
@@ -88,7 +87,7 @@ export default function TrackingCard({
                 El estudio se vuelve a medir solo y la gráfica de tendencia se llena con cada medición. Así el cliente ve si sube o baja, y si el cambio es real o cabe en el margen.
               </p>
               {usable.length === 0 ? (
-                <p className="mt-3 text-sm text-amber-300">Pon al menos una llave (del cliente o de N3) para poder medir.</p>
+                <p className="mt-3 text-sm text-amber-300">Pon al menos una llave del cliente para poder medir.</p>
               ) : (
                 <div className="mt-4 grid sm:grid-cols-[auto_1fr_auto] gap-4 items-end">
                   <div>
@@ -119,7 +118,6 @@ export default function TrackingCard({
                             className="accent-red-600"
                           />
                           {e.label}
-                          <span className="text-[10px] uppercase tracking-wider text-zinc-500">{e.clientKey ? "cliente" : "N3"}</span>
                         </label>
                       ))}
                     </div>
@@ -135,9 +133,7 @@ export default function TrackingCard({
               {usable.length > 0 && (
                 <p className="mt-3 text-xs text-zinc-500 leading-relaxed">
                   {calls.toLocaleString("es-MX")} respuestas cada {days === 7 ? "semana" : "mes"} ({promptCount} preguntas × {chosen.length} motores × {runs}).{" "}
-                  {paidByN3.length
-                    ? `Las de ${paidByN3.map((e) => e.label).join(", ")} se cobran a la cuenta de N3.`
-                    : "Todas se cobran a la cuenta del cliente."}
+                  Se cobran en la cuenta del cliente.
                   {calls > maxCalls && <span className="text-red-400"> Pasa del límite de {maxCalls} por medición.</span>}
                 </p>
               )}

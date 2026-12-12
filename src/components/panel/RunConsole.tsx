@@ -14,18 +14,11 @@ type RunError = { engine: EngineId; error: string; count: number };
 type Progress = { status: Status; total: number; answered: number; failed: number; errors: RunError[] };
 type StepResult = Progress & { busy: boolean };
 
-const KEY_NAME: Record<EngineId, string> = {
-  openai: "OPENAI_API_KEY",
-  anthropic: "ANTHROPIC_API_KEY",
-  perplexity: "PERPLEXITY_API_KEY",
-  gemini: "GEMINI_API_KEY",
-};
-
 /** Plain-language next step for the most common provider errors. */
 function hint(e: RunError) {
   const m = e.error.toLowerCase();
   if (/api key|api_key|401|403|unauthori|permission|invalid.*key|falta la llave/.test(m))
-    return `Revisa ${KEY_NAME[e.engine]} en Vercel (Settings → Environment Variables): pega solo la llave, sin comillas ni espacios, y vuelve a desplegar.`;
+    return `Revisa la llave de ${ENGINE_LABEL[e.engine]} del cliente: se pone en el estudio, en “Llaves del cliente”.`;
   if (/429|quota|rate|exhausted|billing|credit|insufficient/.test(m))
     return "La cuenta del proveedor llegó a su límite o no tiene saldo. Revisa su facturación y vuelve a intentar.";
   if (/model|not found|404/.test(m)) return "El modelo configurado no está disponible para esta llave.";

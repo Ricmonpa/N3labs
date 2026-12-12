@@ -11,12 +11,7 @@ export const ENGINES: Record<EngineId, Engine> = {
   gemini: geminiEngine,
 };
 
-export function engineAvailability() {
-  return (Object.keys(ENGINES) as EngineId[]).map((id) => ({
-    id,
-    label: ENGINES[id].label,
-    model: ENGINES[id].model,
-    envKey: ENGINES[id].envKey,
-    hasKey: !!process.env[ENGINES[id].envKey],
-  }));
+/** Los motores que existen. Para medir, la llave la pone siempre el cliente: el servidor no tiene. */
+export function engineList() {
+  return (Object.keys(ENGINES) as EngineId[]).map((id) => ({ id, label: ENGINES[id].label, model: ENGINES[id].model }));
 }

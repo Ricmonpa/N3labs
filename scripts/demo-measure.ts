@@ -73,7 +73,7 @@ for (const industry of chosen) {
   };
   let done = 0;
   await pool(tasks, 4, async (task) => {
-    const rec = await executeTask(task, ENGINES[task.engine], study, { simulated: false });
+    const rec = await executeTask(task, ENGINES[task.engine], study, { simulated: false, apiKey: process.env[ENGINES[task.engine].envKey] });
     if (rec.ok) records.set(rec.key, slim(rec));
     else console.warn(`  falló ${rec.key}: ${rec.error}`);
     if (++done % 10 === 0) {

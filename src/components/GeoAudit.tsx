@@ -48,15 +48,13 @@ const copy = {
   es: {
     badge: "Diagnóstico GEO completo · N3",
     title: "¿Las IAs pueden leer tu sitio? ¿Y te recomiendan?",
-    subtitle:
-      "En un solo paso revisamos tu página en vivo —si ChatGPT, Claude, Perplexity y Google pueden entrar y entenderla— y le hacemos a Gemini las preguntas que haría tu cliente, para ver si te recomienda a ti o a tu competencia.",
     urlLabel: "Tu sitio",
     placeholder: "tuempresa.com",
     market: "Dónde vendes",
     name: "Nombre",
     email: "Correo de trabajo",
     cta: "Hacer mi diagnóstico completo",
-    privacy: "Te enviamos solo lo relacionado con tu diagnóstico. Gratis.",
+    privacy: "Te enviamos solo lo relacionado con tu diagnóstico.",
     running: "Revisando tu sitio…",
     runningHint: "Descargamos la página y su robots.txt, y la pedimos como lo haría cada bot. Toma entre 5 y 20 segundos.",
     whatTitle: "Qué incluye",
@@ -64,7 +62,7 @@ const copy = {
       ["Acceso de bots de IA", "Qué bots permite tu robots.txt y si tu servidor o Cloudflare los rechaza."],
       ["Contenido sin JavaScript", "Cuánto texto llega en el HTML inicial, que es lo que ven muchos bots."],
       ["Entidad y datos estructurados", "JSON-LD página por página: portada, fichas de producto, servicios, contacto y artículos, con lo que falta en cada una."],
-      ["¿Te recomienda la IA?", "Preguntas reales de clientes a Gemini, con búsqueda en Google: si te menciona, si enlaza tu sitio y a quién recomienda en tu lugar."],
+      ["¿Te recomienda la IA?", "Preguntas reales de clientes a las IAs de tu llave, con búsqueda web: si te menciona, si enlaza tu sitio y a quién recomienda en tu lugar."],
     ],
     resultFor: "Diagnóstico de",
     part1: "Parte 1 · ¿Te pueden leer?",
@@ -82,22 +80,22 @@ const copy = {
     buildingStep2: "Qué responde la IA sobre ti",
     buildingLeave: "Puedes cerrar esta página y volver al mismo link: el estudio sigue corriendo en nuestro servidor.",
     scanFailed: "Esta parte no pudo correr ahora.",
-    scanFailedHint: "Ya tenemos tus datos: el equipo de N3 la corre y te escribe con el resultado.",
+    scanFailedHint: "Revisa tu llave y su saldo, y vuelve a intentarlo.",
     scanReasons: {
       rate_limited: "Ya hiciste varios diagnósticos hoy.",
-      busy: "Hoy tuvimos muchos diagnósticos.",
       invalid_key: "Una de tus llaves de API no funcionó; revisa que esté completa y activa.",
     } as Record<string, string>,
-    keysTitle: "Mide con tus propias llaves de API (opcional)",
-    keysText:
-      "Sin límite diario y en las IAs que elijas: Gemini, ChatGPT, Claude o Perplexity. Cada respuesta se cobra en tu cuenta del proveedor (un diagnóstico son 78 respuestas por IA). La llave se usa solo para este diagnóstico, se guarda cifrada mientras corre y se borra al terminar.",
+    keysTitle: "Tu llave de API (para medir si te recomiendan)",
     keyPlaceholder: "Pega tu llave",
-    subtitleOwn:
+    subtitle:
       "Revisamos tu página en vivo —si ChatGPT, Claude, Perplexity y Google pueden entrar y entenderla— sin costo y sin IA. Luego le hacemos a la IA de tu llave las preguntas que haría tu cliente, para ver si te recomienda a ti o a tu competencia.",
+    noKeyTitle: "Falta saber si te recomiendan",
+    noKeyText: "Esta parte le pregunta a la IA y corre con tu llave de API.",
+    noKeyCta: "Poner mi llave y medir",
     keyRequired: "Pega al menos una llave de API: con este acceso la medición corre con tu cuenta.",
     keysRequiredTitle: "Tu llave de API (obligatoria)",
-    keysRequiredText:
-      "La medición corre con tu cuenta del proveedor: N3 no paga nada y tú no pagas a N3. Pega la llave de una o varias IAs: Gemini, ChatGPT, Claude o Perplexity. Son 78 respuestas por cada IA que pongas. Si incluyes la de Gemini, también la usamos para armar las preguntas cuando tu industria no está en nuestro catálogo. La llave se guarda cifrada mientras corre y se borra al terminar.",
+    keysText:
+      "La revisión técnica de tu sitio no necesita llave. Para medir si te recomiendan, las preguntas corren con tu cuenta del proveedor. Pega la llave de una o varias IAs: Gemini, ChatGPT, Claude o Perplexity. Son 78 respuestas por cada IA que pongas. Si incluyes la de Gemini, también la usamos para armar las preguntas cuando tu industria no está en nuestro catálogo. La llave se guarda cifrada mientras corre y se borra al terminar.",
     sampleNote:
       "Muestra: 26 preguntas, tres veces cada una, en las IAs que aparecen arriba. Es una foto de hoy, no un promedio, y por eso cada número trae su rango probable.",
     nextTitle: "Mídelo en los cuatro motores, cada mes",
@@ -121,15 +119,13 @@ const copy = {
   en: {
     badge: "Full GEO audit · N3",
     title: "Can AI read your website? And does it recommend you?",
-    subtitle:
-      "In one step we check your page live —whether ChatGPT, Claude, Perplexity and Google can get in and understand it— and ask Gemini the questions your customers would, to see whether it recommends you or your competitors.",
     urlLabel: "Your website",
     placeholder: "yourcompany.com",
     market: "Where you sell",
     name: "Name",
     email: "Work email",
     cta: "Run my full audit",
-    privacy: "We'll only send you what relates to your audit. Free.",
+    privacy: "We'll only send you what relates to your audit.",
     running: "Checking your site…",
     runningHint: "We're downloading the page and its robots.txt, and requesting it the way each bot would. It takes 5 to 20 seconds.",
     whatTitle: "What's included",
@@ -137,7 +133,7 @@ const copy = {
       ["AI bot access", "Which bots your robots.txt allows, and whether your server or Cloudflare rejects them."],
       ["Content without JavaScript", "How much text arrives in the initial HTML, which is what many bots see."],
       ["Entity and structured data", "JSON-LD page by page: home, product pages, services, contact and articles, with what each one is missing."],
-      ["Does AI recommend you?", "Real customer questions to Gemini, with Google Search: whether it mentions you, links your site, and who it recommends instead."],
+      ["Does AI recommend you?", "Real customer questions to the AIs on your key, with web search: whether it mentions you, links your site, and who it recommends instead."],
     ],
     resultFor: "Audit of",
     part1: "Part 1 · Can AI read you?",
@@ -155,22 +151,22 @@ const copy = {
     buildingStep2: "What AI says about you",
     buildingLeave: "You can close this page and come back to the same link: the study keeps running on our server.",
     scanFailed: "This part couldn't run right now.",
-    scanFailedHint: "We have your details: the N3 team will run it and email you the result.",
+    scanFailedHint: "Check your key and its balance, and try again.",
     scanReasons: {
       rate_limited: "You've already run several audits today.",
-      busy: "We've had a lot of audits today.",
       invalid_key: "One of your API keys didn't work; check that it's complete and active.",
     } as Record<string, string>,
-    keysTitle: "Measure with your own API keys (optional)",
-    keysText:
-      "No daily limit, on the AIs you choose: Gemini, ChatGPT, Claude or Perplexity. Each answer is billed to your provider account (an audit is 78 answers per AI). The key is used only for this audit, stored encrypted while it runs and deleted when it ends.",
+    keysTitle: "Your API key (to measure if AI recommends you)",
     keyPlaceholder: "Paste your key",
-    subtitleOwn:
+    subtitle:
       "We check your live page —whether ChatGPT, Claude, Perplexity and Google can get in and understand it— free and without AI. Then we ask the AI on your key the questions your customers would ask, to see if it recommends you or your competitors.",
+    noKeyTitle: "Next: does AI recommend you?",
+    noKeyText: "This part asks the AI and runs on your own API key.",
+    noKeyCta: "Add my key and measure",
     keyRequired: "Paste at least one API key: with this access the measurement runs on your account.",
     keysRequiredTitle: "Your API key (required)",
-    keysRequiredText:
-      "The measurement runs on your provider account: N3 pays nothing and you pay N3 nothing. Paste the key for one or more AIs: Gemini, ChatGPT, Claude or Perplexity. It's 78 answers per AI you add. If you include Gemini, we also use it to draft the questions when your industry isn't in our catalog. The key is stored encrypted while it runs and deleted when it finishes.",
+    keysText:
+      "The technical check needs no key. To measure whether AI recommends you, the questions run on your provider account. Paste the key for one or more AIs: Gemini, ChatGPT, Claude or Perplexity. It's 78 answers per AI you add. If you include Gemini, we also use it to draft the questions when your industry isn't in our catalog. The key is stored encrypted while it runs and deleted when it finishes.",
     sampleNote:
       "Sample: 26 questions, three times each, on the AIs listed above. A snapshot of today, not an average, which is why every number comes with its likely range.",
     nextTitle: "Measure it on all four engines, every month",
@@ -309,11 +305,9 @@ function Visibility({ scan, c }: { scan: ScanState; c: Copy }) {
 }
 
 export default function GeoAudit({
-  scanCode,
-  invite,
-  ownKeysOnly = false,
+  keyRequired = false,
   initialUrl = "",
-}: { scanCode?: string; invite?: string; ownKeysOnly?: boolean; initialUrl?: string } = {}) {
+}: { /** N3 GeoTool: sin llave no arranca. En /geo, sin llave solo se hace la revisión técnica. */ keyRequired?: boolean; initialUrl?: string } = {}) {
   const { lang } = useLanguage();
   const c = copy[lang];
 
@@ -333,7 +327,7 @@ export default function GeoAudit({
   // Las dos partes se entregan juntas: mientras el estudio corre, no se muestra nada del informe.
   const waiting = !!scan && scan.status !== "done" && scan.status !== "failed";
   // En el N3 GeoTool, el resultado terminado se ve como tablero.
-  const dashboard = ownKeysOnly && !!report && scan?.status === "done";
+  const dashboard = keyRequired && !!report && scan?.status === "done";
 
   // Prefill from an earlier sign-up and pick up the last diagnosis after a reload.
   // Solo se retoma un diagnóstico reciente (alguien que recargó a medio estudio) y nunca si llega con un sitio nuevo:
@@ -342,10 +336,10 @@ export default function GeoAudit({
     const lead = readJson<{ name?: string; email?: string }>(ACCESS_KEY) ?? readJson<{ name?: string; email?: string }>(PROMPTER_KEY);
     if (lead?.name) setName(lead.name);
     if (lead?.email) setEmail(lead.email);
-    if (ownKeysOnly) setHistory(readJson<HistoryEntry[]>(HISTORY_KEY) ?? []);
-    if (ownKeysOnly) setSpace(readJson<string>(SPACE_KEY));
+    if (keyRequired) setHistory(readJson<HistoryEntry[]>(HISTORY_KEY) ?? []);
+    setSpace(readJson<string>(SPACE_KEY));
     // En el N3 GeoTool cada medición corre en vivo: nunca se retoma nada guardado.
-    const last = initialUrl || ownKeysOnly ? null : readJson<{ report: AuditReport; scan: ScanRef | null; at?: number }>(LAST_KEY);
+    const last = initialUrl || keyRequired ? null : readJson<{ report: AuditReport; scan: ScanRef | null; at?: number }>(LAST_KEY);
     if (last?.report && last.at && Date.now() - last.at < RESUME_MS) {
       setReport(last.report);
       if (last.scan) {
@@ -398,10 +392,8 @@ export default function GeoAudit({
           email,
           lang,
           country,
-          code: scanCode,
-          invite,
           keys: Object.fromEntries(Object.entries(keys).filter(([, v]) => v.trim())),
-          ...(ownKeysOnly && space ? { space } : {}),
+          ...(space ? { space } : {}),
         }),
       });
       const data = await res.json();
@@ -421,13 +413,14 @@ export default function GeoAudit({
     }
   };
 
+  const hasKey = Object.values(keys).some((v) => v.trim());
   const run = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (!url.trim()) return setError(c.invalidUrl);
     if (!name.trim()) return setError(c.invalidName);
     if (!emailRe.test(email.trim())) return setError(c.invalidEmail);
-    if (ownKeysOnly && !Object.values(keys).some((v) => v.trim())) return setError(c.keyRequired);
+    if (keyRequired && !hasKey) return setError(c.keyRequired);
 
     setReport(null);
     setScan(null);
@@ -459,9 +452,10 @@ export default function GeoAudit({
       });
       writeJson(ACCESS_KEY, lead);
 
-      const ref = await startScan(audit.finalUrl);
+      // Sin llave no se le pregunta nada a la IA: solo queda la revisión técnica.
+      const ref = hasKey ? await startScan(audit.finalUrl) : null;
       writeJson(LAST_KEY, { report: audit, scan: ref, at: Date.now() });
-      if (ownKeysOnly && ref) {
+      if (keyRequired && ref) {
         const next = [{ site: audit.finalUrl, at: Date.now(), report: audit, scan: ref }, ...history].slice(0, HISTORY_MAX);
         setHistory(next);
         writeJson(HISTORY_KEY, next);
@@ -510,9 +504,9 @@ export default function GeoAudit({
               {c.badge}
             </span>
             <h1 className="text-[clamp(2rem,5vw,3.2rem)] font-black text-white leading-tight mb-4">{c.title}</h1>
-            <p className="text-zinc-400 text-base font-light leading-relaxed max-w-2xl">{ownKeysOnly ? c.subtitleOwn : c.subtitle}</p>
+            <p className="text-zinc-400 text-base font-light leading-relaxed max-w-2xl">{c.subtitle}</p>
 
-            {ownKeysOnly && space && (
+            {keyRequired && space && (
               <div className="mt-8 glass rounded-2xl p-4 sm:p-6 flex flex-wrap items-center gap-3">
                 <FolderLock size={18} className="text-red-400 shrink-0" />
                 <div className="min-w-0 flex-1">
@@ -539,7 +533,7 @@ export default function GeoAudit({
               </div>
             )}
 
-            {ownKeysOnly && history.length > 0 && (
+            {keyRequired && history.length > 0 && (
               <div className="mt-8 glass rounded-2xl p-4 sm:p-6">
                 <h2 className="text-sm font-bold text-white">Tus mediciones</h2>
                 <ul className="mt-3 divide-y divide-white/[0.06]">
@@ -619,13 +613,13 @@ export default function GeoAudit({
                 />
               </div>
               <details
-                open={ownKeysOnly || undefined}
-                className={`sm:col-span-2 group rounded-xl border px-3 py-2 ${ownKeysOnly ? "border-red-500/40 bg-red-500/[0.04]" : "border-white/[0.07]"}`}
+                open={keyRequired || undefined}
+                className={`sm:col-span-2 group rounded-xl border px-3 py-2 ${keyRequired ? "border-red-500/40 bg-red-500/[0.04]" : "border-white/[0.07]"}`}
               >
-                <summary className={`cursor-pointer list-none text-xs font-semibold hover:text-white ${ownKeysOnly ? "text-white" : "text-zinc-400"}`}>
-                  {ownKeysOnly ? c.keysRequiredTitle : c.keysTitle}
+                <summary className={`cursor-pointer list-none text-xs font-semibold hover:text-white ${keyRequired ? "text-white" : "text-zinc-400"}`}>
+                  {keyRequired ? c.keysRequiredTitle : c.keysTitle}
                 </summary>
-                <p className="mt-2 text-xs text-zinc-500 leading-relaxed">{ownKeysOnly ? c.keysRequiredText : c.keysText}</p>
+                <p className="mt-2 text-xs text-zinc-500 leading-relaxed">{c.keysText}</p>
                 <div className="mt-3 grid sm:grid-cols-2 gap-2">
                   {(
                     [
@@ -722,11 +716,21 @@ export default function GeoAudit({
             <PartHeading>{c.part1}</PartHeading>
             <Readability report={report} lang={lang} />
 
-            {scan && (
-              <>
-                <PartHeading>{c.part2}</PartHeading>
-                <Visibility scan={scan} c={c} />
-              </>
+            <PartHeading>{c.part2}</PartHeading>
+            {scan ? (
+              <Visibility scan={scan} c={c} />
+            ) : (
+              <div className="glass rounded-2xl p-6 sm:p-8 border border-red-500/25 print:hidden">
+                <p className="text-white font-bold">{c.noKeyTitle}</p>
+                <p className="text-zinc-400 text-sm mt-1.5 leading-relaxed">{c.noKeyText}</p>
+                <a
+                  href={`/scan-geo?sitio=${encodeURIComponent(report.finalUrl)}`}
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm px-6 py-3 transition-colors"
+                >
+                  <ArrowRight size={15} />
+                  {c.noKeyCta}
+                </a>
+              </div>
             )}
 
             <div className="mt-8 rounded-2xl border border-red-500/25 bg-gradient-to-br from-red-950/30 to-transparent p-6 sm:p-8 print:hidden">

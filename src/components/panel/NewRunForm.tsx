@@ -85,7 +85,7 @@ export default function NewRunForm({
         )}
         {tooMany && <span className="text-red-400"> Excede el máximo de {maxCalls} por corrida.</span>}
         {!simulated && withKey.length < engines.length && (
-          <span> Sin llave todavía: {engines.filter((e) => !e.hasKey).map((e) => e.label).join(", ")}.</span>
+          <span> Sin llave del cliente: {engines.filter((e) => !e.hasKey).map((e) => e.label).join(", ")}.</span>
         )}
       </p>
 
@@ -103,7 +103,7 @@ export default function NewRunForm({
                     type="button"
                     disabled={disabled}
                     onClick={() => setSelected((s) => (s.includes(e.id) ? s.filter((x) => x !== e.id) : [...s, e.id]))}
-                    title={disabled ? "Falta la llave en el servidor" : e.model}
+                    title={disabled ? "Falta la llave del cliente" : e.model}
                     className={`rounded-full border px-3 py-1 text-sm transition-colors ${on ? "border-red-500 bg-red-600/20 text-white" : "border-white/10 text-zinc-400"} disabled:opacity-40`}
                   >
                     {e.label}

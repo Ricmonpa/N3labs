@@ -20,7 +20,8 @@ export const geminiEngine: Engine = {
   model: MODEL,
   // The Google Search grounding tool has no user-location setting, so the market isn't applied here.
   async ask(prompt: string, _market, apiKey?: string): Promise<EngineAnswer> {
-    const client = new GoogleGenAI({ apiKey: apiKey ?? process.env.GEMINI_API_KEY });
+    if (!apiKey) throw new Error("Falta la llave de API del cliente");
+    const client = new GoogleGenAI({ apiKey });
     const interaction = await client.interactions.create({
       model: MODEL,
       input: prompt,

@@ -10,7 +10,8 @@ export const openaiEngine: Engine = {
   envKey: "OPENAI_API_KEY",
   model: MODEL,
   async ask(prompt: string, market: Market, apiKey?: string): Promise<EngineAnswer> {
-    const client = new OpenAI(apiKey ? { apiKey } : undefined);
+    if (!apiKey) throw new Error("Falta la llave de API del cliente");
+    const client = new OpenAI({ apiKey });
     const response = await client.responses.create({
       model: MODEL,
       input: prompt,

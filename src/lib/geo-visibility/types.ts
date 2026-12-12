@@ -55,7 +55,7 @@ export type Engine = {
   /** Environment variable that must hold the API key. */
   envKey: string;
   model: string;
-  /** `apiKey` es la llave del cliente; sin ella se usa la del servidor (envKey). */
+  /** `apiKey` es la llave del cliente; sin ella no hay consulta (N3 no pone llaves). */
   ask(prompt: string, market: Market, apiKey?: string): Promise<EngineAnswer>;
 };
 

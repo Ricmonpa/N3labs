@@ -10,7 +10,7 @@ import { pageMetadata } from "@/lib/site";
 export const metadata: Metadata = pageMetadata({
   title: "Diagnóstico GEO completo · ¿Las IAs te leen y te recomiendan? | N3",
   description:
-    "Diagnóstico gratuito de N3: revisa en vivo si ChatGPT, Claude, Perplexity y Google pueden leer tu sitio, y si Gemini te recomienda frente a tu competencia.",
+    "Revisa gratis y en vivo si ChatGPT, Claude, Perplexity y Google pueden leer tu sitio, y con tu propia llave de API mide si te recomiendan frente a tu competencia.",
   path: "/geo",
 });
 

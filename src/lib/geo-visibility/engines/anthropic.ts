@@ -10,7 +10,8 @@ export const anthropicEngine: Engine = {
   envKey: "ANTHROPIC_API_KEY",
   model: MODEL,
   async ask(prompt: string, market: Market, apiKey?: string): Promise<EngineAnswer> {
-    const client = new Anthropic(apiKey ? { apiKey } : undefined);
+    if (!apiKey) throw new Error("Falta la llave de API del cliente");
+    const client = new Anthropic({ apiKey });
     const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
     const turns: Anthropic.Beta.BetaMessage[] = [];
 

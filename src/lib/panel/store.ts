@@ -220,14 +220,14 @@ const FAIL_FAST = 4;
 
 const RUN_COLUMNS = "id, study_id, study, engines, runs, simulated, status, total, report, share_token, created_by, created_at, finished_at, api_keys";
 
-/** Llave de cada motor para esta medición: la del scan, luego la del estudio; sin ellas, la del servidor. */
+/** Llave de cada motor para esta medición: la del scan, luego la del estudio. Las pone el cliente: nunca hay una de N3. */
 async function keysFor(run: RunRow & { api_keys?: string | null }): Promise<ApiKeys> {
   return { ...(await studyKeys(run.study_id)), ...openKeys(run.api_keys) };
 }
 
-/** Motores que tienen con qué responder: llave del cliente o del servidor. */
+/** Motores que tienen con qué responder: solo cuenta la llave del cliente. */
 export function enginesWithKeys(engines: EngineId[], keys: ApiKeys) {
-  return engines.filter((e) => !!keys[e] || !!process.env[ENGINES[e].envKey]);
+  return engines.filter((e) => !!keys[e]);
 }
 
 /** Takes the run for one batch of work, or returns null if it's finished or another worker holds it. */
@@ -275,7 +275,7 @@ export async function workRun(run: RunRow): Promise<boolean> {
             record = {
               key: task.key, engine: task.engine, simulated: false, promptId: task.prompt.id, promptType: task.prompt.type,
               prompt: task.prompt.text, run: task.run, at: new Date().toISOString(), ms: 0, ok: false,
-              error: `Falta la llave ${ENGINES[task.engine].envKey} en el servidor`,
+              error: `Falta la llave del cliente para ${ENGINES[task.engine].label}`,
             };
           } else {
             const engine = run.simulated ? createMockEngine(task.engine, run.study) : ENGINES[task.engine];

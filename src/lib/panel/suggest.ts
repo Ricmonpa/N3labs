@@ -15,8 +15,8 @@ export type SuggestInput = {
   timezone?: string;
   /** Si la industria está en el catálogo, arma el estudio sin IA (preguntas y competidores fijos). */
   catalogFirst?: boolean;
-  /** Llave de Gemini del cliente. `null`: el cliente paga y no trajo llave de Gemini, así que no se usa la del servidor. */
-  geminiKey?: string | null;
+  /** Llave de Gemini del cliente. Sin ella no se usa IA para armar las preguntas. */
+  geminiKey?: string;
 };
 
 export type Suggestion = {
@@ -233,10 +233,9 @@ export async function suggestStudy(input: SuggestInput): Promise<Suggestion> {
     }
   }
 
-  const geminiKey = input.geminiKey === undefined ? process.env.GEMINI_API_KEY : input.geminiKey;
-  if (geminiKey) {
+  if (input.geminiKey) {
     try {
-      const draft = await draftWithGemini(input, site, geminiKey);
+      const draft = await draftWithGemini(input, site, input.geminiKey);
       const brandName = draft.brandName?.trim() || fallbackName;
       const seen = new Set([site.domain]);
       const candidates = (draft.competitors ?? [])
@@ -269,7 +268,7 @@ export async function suggestStudy(input: SuggestInput): Promise<Suggestion> {
       warnings.push("No se pudo generar la propuesta con IA; se usó una plantilla para que la ajustes.");
     }
   } else {
-    warnings.push("Sin llave de Gemini en el servidor: se usó una plantilla para que la ajustes.");
+    warnings.push("Sin llave de Gemini del cliente: se usó una plantilla para que la ajustes.");
   }
 
   return {
