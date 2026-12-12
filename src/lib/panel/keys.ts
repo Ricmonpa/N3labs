@@ -19,23 +19,31 @@ function secret() {
 
 export function sealKeys(keys: ApiKeys): string | null {
   const clean = Object.fromEntries(Object.entries(keys).filter(([, v]) => typeof v === "string" && v));
-  if (!Object.keys(clean).length) return null;
+  return Object.keys(clean).length ? sealJson(clean) : null;
+}
+
+/** Cifra cualquier dato secreto del cliente para guardarlo. */
+export function sealJson(value: object): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", secret(), iv);
-  const data = Buffer.concat([cipher.update(JSON.stringify(clean), "utf8"), cipher.final()]);
+  const data = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
   return [iv, cipher.getAuthTag(), data].map((b) => b.toString("base64url")).join(".");
 }
 
 export function openKeys(sealed: string | null | undefined): ApiKeys {
-  if (!sealed) return {};
+  return openJson<ApiKeys>(sealed) ?? {};
+}
+
+export function openJson<T>(sealed: string | null | undefined): T | null {
+  if (!sealed) return null;
   try {
     const [iv, tag, data] = sealed.split(".").map((p) => Buffer.from(p, "base64url"));
     const decipher = createDecipheriv("aes-256-gcm", secret(), iv);
     decipher.setAuthTag(tag);
-    return JSON.parse(Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8")) as ApiKeys;
+    return JSON.parse(Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8")) as T;
   } catch {
     console.warn("geo keys: no se pudieron descifrar (¿cambió el secreto?)");
-    return {};
+    return null;
   }
 }
 

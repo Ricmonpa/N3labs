@@ -10,6 +10,8 @@ import type { EngineId } from "@/lib/geo-visibility/types.ts";
 import type { SpaceBrandDetail } from "@/lib/panel/space";
 import { articleQuestions } from "@/lib/geo-visibility/article.ts";
 import Articles from "./Articles";
+import BrandFacts from "./BrandFacts";
+import GoogleTraffic from "./GoogleTraffic";
 import LiveRun from "./LiveRun";
 import GeoToolDashboard from "./GeoToolDashboard";
 import TrendChart from "@/components/panel/TrendChart";
@@ -28,7 +30,7 @@ async function post<T>(body: unknown): Promise<T> {
 }
 
 /** Tablero de una marca del espacio, con la pestaña Tendencia (gráfica, mediciones y medición mensual). */
-export default function SpaceBrandView({ token, detail }: { token: string; detail: SpaceBrandDetail }) {
+export default function SpaceBrandView({ token, detail, google }: { token: string; detail: SpaceBrandDetail; /** Cómo terminó la conexión con Google, al volver de ahí. */ google?: string }) {
   const router = useRouter();
   const { brand, run, running, problem, previous, trend } = detail;
   const [starting, setStarting] = useState(false);
@@ -168,8 +170,12 @@ export default function SpaceBrandView({ token, detail }: { token: string; detai
             questions={articleQuestions(run.report)}
             hints={brand.keyHints}
             initial={detail.drafts}
+            wordpress={detail.wordpress}
           />
         }
+        facts={<BrandFacts token={token} studyId={brand.id} brand={brand.name} hints={brand.keyHints} initial={detail.facts} />}
+        traffic={detail.google && <GoogleTraffic token={token} studyId={brand.id} info={detail.google.info} result={google} />}
+        initialTab={google && detail.google ? "traffic" : undefined}
       />
     </>
   );

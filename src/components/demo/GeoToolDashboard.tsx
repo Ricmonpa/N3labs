@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, PenLine, Globe, Printer, RotateCcw, Calendar, LineChart } from "lucide-react";
+import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, PenLine, BookOpen, MousePointerClick, Globe, Printer, RotateCcw, Calendar, LineChart } from "lucide-react";
 import type { ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import AnswersBrowser from "./AnswersBrowser";
 import NextSteps from "./NextSteps";
@@ -30,6 +30,9 @@ export default function GeoToolDashboard({
   previous,
   trend,
   articles,
+  facts,
+  traffic,
+  initialTab,
 }: {
   /** Revisión técnica del sitio; puede faltar en mediciones guardadas. */
   audit: AuditReport | null;
@@ -44,6 +47,9 @@ export default function GeoToolDashboard({
   previous?: { report: Report; date: string };
   trend?: React.ReactNode;
   articles?: React.ReactNode;
+  facts?: React.ReactNode;
+  traffic?: React.ReactNode;
+  initialTab?: string;
 }) {
   const tabs: Tab[] = [
     { id: "summary", label: "Resumen", icon: LayoutDashboard, parts: ["summary"] },
@@ -57,9 +63,11 @@ export default function GeoToolDashboard({
     { id: "prompts", label: "Preguntas", icon: ListChecks, parts: ["prompts", "method"] },
     ...(scan || answers ? [{ id: "answers", label: "Respuestas", icon: MessagesSquare }] : []),
     ...(articles ? [{ id: "articles", label: "Artículos", icon: PenLine }] : []),
+    ...(facts ? [{ id: "facts", label: "Tu marca", icon: BookOpen }] : []),
+    ...(traffic ? [{ id: "traffic", label: "Visitas", icon: MousePointerClick }] : []),
     ...(audit ? [{ id: "site", label: "Sitio técnico", icon: Globe }] : []),
   ];
-  const [tab, setTab] = useState(tabs[0].id);
+  const [tab, setTab] = useState(initialTab ?? tabs[0].id);
   const fromScan = useCallback(async () => {
     const res = await fetch(`/api/geo/scan/${scan!.id}/answers`, {
       method: "POST",
@@ -128,6 +136,10 @@ export default function GeoToolDashboard({
             trend
           ) : current.id === "articles" ? (
             articles
+          ) : current.id === "facts" ? (
+            facts
+          ) : current.id === "traffic" ? (
+            traffic
           ) : audit ? (
             <Readability report={audit} lang={lang} />
           ) : null}

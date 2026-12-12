@@ -117,6 +117,29 @@ async function ensureSchema(sql: ReturnType<typeof neon>) {
     created_at timestamptz NOT NULL DEFAULT now()
   )`;
   await sql`CREATE INDEX IF NOT EXISTS geo_drafts_study_idx ON geo_drafts (study_id, created_at DESC)`;
+  await sql`ALTER TABLE geo_drafts ADD COLUMN IF NOT EXISTS wp_url text`;
+  // Base de conocimiento de la marca (ver knowledge.ts).
+  await sql`CREATE TABLE IF NOT EXISTS geo_facts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    study_id uuid NOT NULL REFERENCES geo_studies(id) ON DELETE CASCADE,
+    topic text NOT NULL,
+    text text NOT NULL,
+    quote text,
+    url text,
+    stale boolean NOT NULL DEFAULT false,
+    hidden boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`;
+  await sql`CREATE INDEX IF NOT EXISTS geo_facts_study_idx ON geo_facts (study_id)`;
+  // Conexiones del cliente (WordPress, Google); el secreto va cifrado (ver links.ts).
+  await sql`CREATE TABLE IF NOT EXISTS geo_links (
+    study_id uuid NOT NULL REFERENCES geo_studies(id) ON DELETE CASCADE,
+    kind text NOT NULL,
+    secret text NOT NULL,
+    info jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (study_id, kind)
+  )`;
 }
 
 /** Tagged-template SQL client; creates the tables on first use. */

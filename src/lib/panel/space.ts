@@ -6,7 +6,12 @@ import { taskKey } from "@/lib/geo-visibility/execute.ts";
 import type { EngineId, RunRecord } from "@/lib/geo-visibility/types.ts";
 import { ENGINE_IDS } from "@/lib/geo-visibility/study.ts";
 import { scoreAnswers, type ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
+import type { Fact } from "@/lib/geo-visibility/facts.ts";
 import { db } from "./db";
+import { googleReady, type GoogleInfo } from "./google";
+import { listFacts } from "./knowledge";
+import { getLink } from "./links";
+import type { WordpressInfo } from "./wordpress";
 import { listDrafts, type Draft } from "./drafts";
 import { hintsOf, openKeys, sealKeys, verifyKey, type ApiKeys, type KeyHints } from "./keys";
 import type { AuditReport } from "@/lib/geo/audit";
@@ -137,6 +142,10 @@ export type SpaceBrandDetail = {
   previous: { report: Report; date: string } | null;
   trend: TrendPoint[];
   drafts: Draft[];
+  facts: Fact[];
+  wordpress: WordpressInfo | null;
+  /** Null si N3 aún no configura su app de Google: la sección no se muestra. */
+  google: { info: GoogleInfo | null } | null;
 };
 
 /** Una marca del espacio: la medición elegida (o la última terminada), la anterior y la tendencia. */
@@ -147,11 +156,14 @@ export async function getSpaceBrand(token: string, studyId: string, runId?: stri
   const pick = brand.runs.find((r) => r.id === runId && r.status === "done") ?? brand.runs.find((r) => r.status === "done" && r.visibility !== null);
   const runRow = pick ? await getRun(pick.id) : null;
   const live = brand.runs.find((r) => r.status === "running");
-  const [previous, trend, running, drafts] = await Promise.all([
+  const [previous, trend, running, drafts, facts, wordpress, google] = await Promise.all([
     runRow ? previousRun(runRow) : null,
     listTrend(studyId),
     live ? liveRun(live.id, live.total) : null,
     listDrafts(studyId),
+    listFacts(studyId),
+    getLink<object, WordpressInfo>(studyId, "wordpress"),
+    googleReady() ? getLink<object, GoogleInfo>(studyId, "google") : null,
   ]);
   // La más reciente terminó sin ninguna respuesta válida: casi siempre es la llave o el saldo.
   const newest = brand.runs[0];
@@ -164,6 +176,9 @@ export async function getSpaceBrand(token: string, studyId: string, runId?: stri
     previous,
     trend,
     drafts,
+    facts,
+    wordpress: wordpress?.info ?? null,
+    google: googleReady() ? { info: google?.info ?? null } : null,
   };
 }
 

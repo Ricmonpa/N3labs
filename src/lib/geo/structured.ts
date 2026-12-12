@@ -58,10 +58,10 @@ const WANTED: Record<Exclude<PageKind, "home">, number> = { product: 2, service:
 const ENTITY = /Organization|Business|Corporation|Store|Dealer|Restaurant|Hotel|Clinic|Dentist|Physician|Attorney|Airline|Bank|School|College|University|Person/i;
 
 /** Files linked from a site aren't pages. */
-const NOT_A_PAGE = /\.(pdf|jpe?g|png|gif|webp|svg|zip|docx?|xlsx?|pptx?|mp4|mp3)$/i;
+export const NOT_A_PAGE = /\.(pdf|jpe?g|png|gif|webp|svg|zip|docx?|xlsx?|pptx?|mp4|mp3)$/i;
 
 /** Listings, tags and pagination look like content pages by their path but aren't. */
-const LISTING = /\/(tags?|etiquetas?|category|categor[ií]as?|categories|page|pagina|author|autor|feed)\/|\/(blogs?|news|noticias|articulos|best-sellers|ofertas|all|todos|search|buscar)\/?$/i;
+export const LISTING = /\/(tags?|etiquetas?|category|categor[ií]as?|categories|page|pagina|author|autor|feed)\/|\/(blogs?|news|noticias|articulos|best-sellers|ofertas|all|todos|search|buscar)\/?$/i;
 
 function classify(path: string): Exclude<PageKind, "home"> | null {
   if (LISTING.test(path) || NOT_A_PAGE.test(path)) return null;
@@ -69,11 +69,11 @@ function classify(path: string): Exclude<PageKind, "home"> | null {
   return null;
 }
 
-function sameSite(a: string, b: string) {
+export function sameSite(a: string, b: string) {
   return a.replace(/^www\./, "") === b.replace(/^www\./, "");
 }
 
-async function fetchWithin(url: string, deadline: number): Promise<SafeResponse | null> {
+export async function fetchWithin(url: string, deadline: number): Promise<SafeResponse | null> {
   const left = deadline - Date.now();
   if (left < 1500) return null;
   try {
@@ -91,7 +91,7 @@ function locs(xml: string): string[] {
 }
 
 /** URLs from the sitemap; follows an index into a few child sitemaps (pages and products first). */
-async function sitemapUrls(sitemaps: string[], deadline: number): Promise<string[] | null> {
+export async function sitemapUrls(sitemaps: string[], deadline: number): Promise<string[] | null> {
   if (!sitemaps.length) return null;
   const first = await fetchWithin(sitemaps[0], deadline);
   if (!first || first.status >= 400) return null;
@@ -105,7 +105,7 @@ async function sitemapUrls(sitemaps: string[], deadline: number): Promise<string
   return bodies.flatMap((b) => (b && b.status < 400 ? locs(b.body) : []));
 }
 
-function linksFrom(html: string, base: URL): string[] {
+export function linksFrom(html: string, base: URL): string[] {
   const out: string[] = [];
   for (const a of findTags(html, "a")) {
     try {

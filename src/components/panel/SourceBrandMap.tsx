@@ -80,6 +80,9 @@ export default function SourceBrandMap({ report }: { report: Report }) {
           ) : (
             <p className="text-sm text-zinc-400">Ninguna respuesta enlazó una página de {b}. La IA contesta con lo que dicen otros sitios.</p>
           )}
+          {pages.length > 0 && report.engines.some((e) => e.id === "gemini") && (
+            <p className="mt-3 text-xs text-zinc-500">Gemini solo informa el dominio, no la página exacta: sus enlaces cuentan como la portada.</p>
+          )}
         </Section>
       )}
     </>

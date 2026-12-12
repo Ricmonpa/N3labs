@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 /** Una marca del espacio: su tablero, la tendencia y la medición mensual. */
 export default async function SpaceBrandPage({ params, searchParams }: PageProps<"/geotool/[token]/[marca]">) {
   const { token, marca } = await params;
-  const { m } = await searchParams;
+  const { m, google } = await searchParams;
   const detail = await getSpaceBrand(token, marca, typeof m === "string" ? m : undefined).catch(() => null);
   if (!detail) notFound();
 
@@ -47,7 +47,7 @@ export default async function SpaceBrandPage({ params, searchParams }: PageProps
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 sm:px-6 py-8">
-        <SpaceBrandView token={token} detail={detail} />
+        <SpaceBrandView token={token} detail={detail} google={typeof google === "string" ? google : undefined} />
       </main>
     </div>
   );
