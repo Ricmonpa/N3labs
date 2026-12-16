@@ -531,11 +531,6 @@ export default function GeoAudit({
             <h1 className="text-[clamp(2rem,5vw,3.2rem)] font-black text-white leading-tight mb-4">{c.title}</h1>
             <p className="text-zinc-400 text-base font-light leading-relaxed max-w-2xl">{c.subtitle}</p>
 
-            {keyRequired && space && (
-              <a href={`/geotool/${space}`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-red-400 hover:text-red-300">
-                Ver mis marcas <ArrowRight size={14} />
-              </a>
-            )}
 
             {keyRequired && history.length > 0 && (
               <div className="mt-8 glass rounded-2xl p-4 sm:p-6">
