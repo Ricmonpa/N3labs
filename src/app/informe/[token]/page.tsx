@@ -8,6 +8,9 @@ import Readability from "@/components/geo/Readability";
 import { auditLang, isAudit } from "@/lib/panel/readability";
 import TrendChart from "@/components/panel/TrendChart";
 import { getRunByToken, listTrend, previousRun } from "@/lib/panel/store";
+import { cookies } from "next/headers";
+import SharedChat from "@/components/panel/SharedChat";
+import { SHARED_COOKIE, sharedChatState } from "@/lib/panel/shared-chat";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +25,11 @@ export default async function SharedReport({ params }: PageProps<"/informe/[toke
   const run = await getRunByToken(token).catch(() => null);
   if (!run?.report?.responses.ok) notFound();
   // Solo lo medido hasta este informe: una medición posterior no cambia lo que ya se compartió.
-  const [previous, trend] = await Promise.all([
+  const visitor = (await cookies()).get(SHARED_COOKIE)?.value ?? null;
+  const [previous, trend, chat] = await Promise.all([
     previousRun(run).catch(() => null),
     listTrend(run.study_id).then((t) => t.filter((p) => p.at <= run.created_at)).catch(() => []),
+    sharedChatState(token, visitor).catch(() => null),
   ]);
 
   return (
@@ -50,6 +55,7 @@ export default async function SharedReport({ params }: PageProps<"/informe/[toke
             <Readability report={run.audit} lang={auditLang(run.study)} />
           </section>
         )}
+        {chat && <SharedChat token={token} brand={run.study.brand.name} initialRemaining={chat.remaining} />}
         <p className="mt-8 text-center text-xs text-zinc-500 print:hidden">
           Preparado por N3 Thinktech IA Laboratory ·{" "}
           <Link href="/#contacto" className="text-red-400 hover:text-red-300">

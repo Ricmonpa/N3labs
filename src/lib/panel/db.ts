@@ -155,6 +155,9 @@ async function ensureSchema(sql: ReturnType<typeof neon>) {
   )`;
   await sql`CREATE INDEX IF NOT EXISTS geo_events_recent_idx ON geo_events (created_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS geo_events_space_idx ON geo_events (space_id, created_at DESC)`;
+  // Experimento: preguntas gratis a N3 AI desde el informe compartido (ver shared-chat.ts).
+  await sql`CREATE TABLE IF NOT EXISTS geo_shared_chats (id bigserial PRIMARY KEY, run_id uuid NOT NULL, visitor text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`;
+  await sql`CREATE INDEX IF NOT EXISTS geo_shared_chats_run_idx ON geo_shared_chats (run_id, visitor)`;
 }
 
 /** Tagged-template SQL client; creates the tables on first use. */
