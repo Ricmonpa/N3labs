@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { notFound } from "next/navigation";
 import RememberSpace from "@/components/demo/RememberSpace";
 import SpaceBrandView from "@/components/demo/SpaceBrandView";
-import { getSpaceBrand } from "@/lib/panel/space";
+import { getSpaceBrand, getSpaceRow } from "@/lib/panel/space";
+import { logVisit } from "@/lib/panel/usage";
 import { kickRun } from "@/lib/panel/worker";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +23,10 @@ export default async function SpaceBrandPage({ params, searchParams }: PageProps
   const { m, google } = await searchParams;
   const detail = await getSpaceBrand(token, marca, typeof m === "string" ? m : undefined).catch(() => null);
   if (!detail) notFound();
+  after(async () => {
+    const space = await getSpaceRow(token).catch(() => null);
+    if (space) await logVisit(space.id, marca);
+  });
 
   // Si quedó una medición a medias (el cliente cerró la página), la retoma.
   const live = detail.brand.runs.find((r) => r.status === "running");

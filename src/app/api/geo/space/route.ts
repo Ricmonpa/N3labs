@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { NotConfiguredError } from "@/lib/panel/db";
 import { fail, ok, readJson } from "@/lib/panel/http";
 import { cleanKeys } from "@/lib/panel/scan";
@@ -8,6 +9,9 @@ import { chatAboutBrand, cleanMessages } from "@/lib/panel/chat";
 import { readFacts, removeFact, saveFact } from "@/lib/panel/knowledge";
 import { dropLink, LinkError } from "@/lib/panel/links";
 import { connectWordpress, sendToWordpress } from "@/lib/panel/wordpress";
+import { studyKeys } from "@/lib/panel/store";
+import { hintsOf } from "@/lib/panel/keys";
+import { keyHint, logEvent, type EventKind, type UsageEvent } from "@/lib/panel/usage";
 import { getSpaceRow, measureAgain, ownStudy, SpaceError, setSpaceTracking, spaceAnswers } from "@/lib/panel/space";
 
 // Escribir un artículo con búsqueda web tarda uno o dos minutos.
@@ -60,10 +64,63 @@ async function brandAction(action: string, studyId: string, token: string, body:
   }
 }
 
+/** Qué acción del cliente se anota en el panel de uso, y como qué. */
+const TRACKED: Record<string, EventKind> = {
+  measure: "medicion",
+  tracking: "mensual",
+  chat: "chat",
+  draft: "articulo",
+  "facts-read": "hechos",
+  "fact-save": "hechos",
+  "wp-connect": "wordpress",
+  "wp-send": "wordpress",
+  "google-choose": "google",
+};
+
+/** Anota la acción después de contestar, para no hacer esperar al cliente. */
+function track(token: string, body: Body | null, error: string | null) {
+  const action = typeof body?.action === "string" ? body.action : "";
+  const kind = TRACKED[action];
+  if (!kind || !body) return;
+  after(async () => {
+    const space = await getSpaceRow(token).catch(() => null);
+    if (!space) return;
+    const studyId = str(body.studyId);
+    const saved = studyId ? hintsOf(await studyKeys(studyId).catch(() => ({}))) : {};
+    const engine = str(body.engine);
+    const typed = typeof body.key === "string" ? body.key.trim() : "";
+    const ev: UsageEvent = { space_id: space.id, study_id: studyId || null, kind: error ? "error" : kind, ok: !error };
+    if (engine) Object.assign(ev, { engine }, keyHint(typed, saved, engine));
+    const detail: string[] = [];
+    if (error) detail.push(`${action}: ${error}`);
+    else if (action === "chat" && Array.isArray(body.messages)) {
+      const last = body.messages[body.messages.length - 1] as { text?: unknown } | undefined;
+      if (typeof last?.text === "string") detail.push(`Preguntó: ${last.text}`);
+    } else if (action === "tracking") {
+      const sent = Object.keys((body.keys as object) ?? {});
+      detail.push(body.on === true ? `Prendió la medición mensual${sent.length ? ` y guardó llave de ${sent.join(", ")}` : ""}` : "Apagó la medición mensual y borró sus llaves");
+    } else if (action === "measure") detail.push(`Volvió a medir con ${Object.keys(saved).join(", ") || "sus llaves"}`);
+    else if (action === "fact-save") detail.push("Editó un dato de la marca");
+    else if (action === "facts-read") detail.push("Leyó su sitio para sacar los datos");
+    else if (action === "wp-connect") detail.push("Conectó WordPress");
+    else if (action === "wp-send") detail.push("Mandó un artículo a WordPress");
+    else if (action === "google-choose") detail.push("Conectó Google");
+    else if (action === "draft") detail.push("Escribió un artículo");
+    ev.detail = detail.join(" ") || null;
+    await logEvent(ev);
+  });
+}
+
 /** Acciones del espacio de un cliente del N3 GeoTool. El token de su liga privada va en el cuerpo. */
 export async function POST(request: Request) {
   const body = await readJson<Body>(request);
   const token = str(body?.token);
+  const res = await handle(request, body, token);
+  track(token, body, res.ok ? null : await res.clone().json().then((j: { error?: string; detail?: string }) => [j.error, j.detail].filter(Boolean).join(" · ")).catch(() => String(res.status)));
+  return res;
+}
+
+async function handle(request: Request, body: Body | null, token: string): Promise<Response> {
   try {
     switch (body?.action) {
       case "answers": {

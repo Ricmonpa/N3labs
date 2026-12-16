@@ -140,6 +140,21 @@ async function ensureSchema(sql: ReturnType<typeof neon>) {
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (study_id, kind)
   )`;
+  // Uso del N3 GeoTool por cliente, para el panel (ver usage.ts). Nunca guarda llaves, solo su pista.
+  await sql`CREATE TABLE IF NOT EXISTS geo_events (
+    id bigserial PRIMARY KEY,
+    space_id uuid,
+    study_id uuid,
+    kind text NOT NULL,
+    engine text,
+    key_source text,
+    key_hint text,
+    detail text,
+    ok boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`;
+  await sql`CREATE INDEX IF NOT EXISTS geo_events_recent_idx ON geo_events (created_at DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS geo_events_space_idx ON geo_events (space_id, created_at DESC)`;
 }
 
 /** Tagged-template SQL client; creates the tables on first use. */

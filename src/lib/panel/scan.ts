@@ -9,7 +9,8 @@ import { db } from "./db";
 import { verifyKey, type ApiKeys } from "./keys";
 import { auditSite } from "./readability";
 import { addStudyKeys, createRun, createStudy, getRecords, getRun, getStudy, progress, setRunAudit } from "./store";
-import { ensureSpace, spaceStudyFor } from "./space";
+import { ensureSpace, getSpaceRow, spaceStudyFor } from "./space";
+import { logEvent } from "./usage";
 import { scoreAnswers, type ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import { suggestStudy } from "./suggest";
 import { kickRun } from "./worker";
@@ -106,7 +107,12 @@ export async function startScan(
 
   // Se comprueban antes de arrancar (consulta gratuita), para no dejar al visitante esperando un error.
   const checks = await Promise.all(ownEngines.map((e) => verifyKey(e, keys[e]!)));
-  if (checks.includes(false)) throw new ScanError("invalid_key");
+  if (checks.includes(false)) {
+    const bad = ownEngines.filter((_, i) => !checks[i]);
+    const known = input.space ? await getSpaceRow(input.space).catch(() => null) : null;
+    after(() => logEvent({ space_id: known?.id ?? null, kind: "error", ok: false, engine: bad.join(","), key_source: "escrita", detail: `${email} quiso medir ${site.domain}: llave rechazada de ${bad.join(", ")}` }));
+    throw new ScanError("invalid_key");
+  }
 
   const [usage] = (await sql`
     SELECT count(*) FILTER (WHERE email = ${email} OR ip = ${input.ip})::int AS mine
@@ -122,6 +128,16 @@ export async function startScan(
     RETURNING id`) as { id: string }[];
 
   after(() => prepare(row.id, site, input.lang, market, email, origin, keys, input.saveKeys === true, space.id));
+  after(() =>
+    logEvent({
+      space_id: space.id,
+      kind: "medicion",
+      engine: ownEngines.join(","),
+      key_source: "escrita",
+      key_hint: ownEngines.map((e) => `${e} …${keys[e]!.slice(-4)}`).join(", "),
+      detail: `Midió ${site.domain} con ${ownEngines.length} IA${ownEngines.length > 1 ? "s" : ""}${input.saveKeys ? " y guardó sus llaves" : ""}`,
+    }),
+  );
   return { id: row.id, token, space: space.token };
 }
 
