@@ -17,23 +17,7 @@ type Tab = { id: string; label: string; icon: typeof Bot; parts?: ReportPart[] }
 /** Scan del que salió el informe: con él se piden las respuestas completas. */
 export type ScanRef = { id: string; token: string };
 
-/** Resultado del N3 GeoTool como tablero: menú de secciones y una sección a la vez. Al imprimir sale completo. */
-export default function GeoToolDashboard({
-  audit,
-  report,
-  lang,
-  onReset,
-  resetLabel = "Nueva medición",
-  sampleNote,
-  scan,
-  answers,
-  previous,
-  trend,
-  articles,
-  facts,
-  traffic,
-  initialTab,
-}: {
+export type DashboardProps = {
   /** Revisión técnica del sitio; puede faltar en mediciones guardadas. */
   audit: AuditReport | null;
   report: Report;
@@ -50,22 +34,27 @@ export default function GeoToolDashboard({
   facts?: React.ReactNode;
   traffic?: React.ReactNode;
   initialTab?: string;
-}) {
-  const tabs: Tab[] = [
-    { id: "summary", label: "Resumen", icon: LayoutDashboard, parts: ["summary"] },
-    ...(trend ? [{ id: "trend", label: "Tendencia", icon: LineChart }] : []),
-    { id: "engines", label: "Por IA", icon: Bot, parts: ["engines"] },
-    ...(report.competitors.length > 0 ? [{ id: "competition", label: "Competencia", icon: Trophy, parts: ["competition"] as ReportPart[] }] : []),
-    ...(report.fanout ? [{ id: "fanout", label: "Qué busca la IA", icon: Search, parts: ["fanout"] as ReportPart[] }] : []),
+};
+
+export type DashboardTab = Tab & { group: "visibility" | "actions" };
+
+/** Las secciones del informe y lo que muestra cada una; el diseño alrededor lo pone quien las usa. */
+export function useReportTabs({ audit, report, lang, sampleNote, scan, answers, previous, trend, articles, facts, traffic, initialTab }: DashboardProps) {
+  const tabs: DashboardTab[] = [
+    { id: "summary", label: "Resumen", icon: LayoutDashboard, parts: ["summary"], group: "visibility" },
+    ...(trend ? [{ id: "trend", label: "Tendencia", icon: LineChart, group: "visibility" as const }] : []),
+    { id: "engines", label: "Por IA", icon: Bot, parts: ["engines"], group: "visibility" },
+    ...(report.competitors.length > 0 ? [{ id: "competition", label: "Competencia", icon: Trophy, parts: ["competition"] as ReportPart[], group: "visibility" as const }] : []),
+    ...(report.fanout ? [{ id: "fanout", label: "Qué busca la IA", icon: Search, parts: ["fanout"] as ReportPart[], group: "visibility" as const }] : []),
     ...(report.sources || report.citedWhenBrandIsNot.length > 0
-      ? [{ id: "sources", label: "Fuentes", icon: Link2, parts: ["sources"] as ReportPart[] }]
+      ? [{ id: "sources", label: "Fuentes", icon: Link2, parts: ["sources"] as ReportPart[], group: "visibility" as const }]
       : []),
-    { id: "prompts", label: "Preguntas", icon: ListChecks, parts: ["prompts", "method"] },
-    ...(scan || answers ? [{ id: "answers", label: "Respuestas", icon: MessagesSquare }] : []),
-    ...(articles ? [{ id: "articles", label: "Artículos", icon: PenLine }] : []),
-    ...(facts ? [{ id: "facts", label: "Tu marca", icon: BookOpen }] : []),
-    ...(traffic ? [{ id: "traffic", label: "Visitas", icon: MousePointerClick }] : []),
-    ...(audit ? [{ id: "site", label: "Sitio técnico", icon: Globe }] : []),
+    { id: "prompts", label: "Preguntas", icon: ListChecks, parts: ["prompts", "method"], group: "visibility" },
+    ...(scan || answers ? [{ id: "answers", label: "Respuestas", icon: MessagesSquare, group: "visibility" as const }] : []),
+    ...(articles ? [{ id: "articles", label: "Artículos", icon: PenLine, group: "actions" as const }] : []),
+    ...(facts ? [{ id: "facts", label: "Tu marca", icon: BookOpen, group: "actions" as const }] : []),
+    ...(traffic ? [{ id: "traffic", label: "Visitas", icon: MousePointerClick, group: "actions" as const }] : []),
+    ...(audit ? [{ id: "site", label: "Sitio técnico", icon: Globe, group: "actions" as const }] : []),
   ];
   const [tab, setTab] = useState(initialTab ?? tabs[0].id);
   const fromScan = useCallback(async () => {
@@ -85,6 +74,67 @@ export default function GeoToolDashboard({
     setTab(id);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const body = current.parts ? (
+    <>
+      <ReportView report={report} audience="client" only={current.parts} previous={previous} />
+      {current.id === "summary" && (
+        <div className="mt-5">
+          <NextSteps report={report} audit={audit} tabs={tabs.map((t) => t.id)} go={go} />
+        </div>
+      )}
+      <p className="mt-3 text-xs text-zinc-500 leading-relaxed">{sampleNote}</p>
+    </>
+  ) : current.id === "answers" ? (
+    <AnswersBrowser load={loadAnswers} brand={report.brand} />
+  ) : current.id === "trend" ? (
+    trend
+  ) : current.id === "articles" ? (
+    articles
+  ) : current.id === "facts" ? (
+    facts
+  ) : current.id === "traffic" ? (
+    traffic
+  ) : audit ? (
+    <Readability report={audit} lang={lang} />
+  ) : null;
+
+  /* Al imprimir (o guardar PDF) sale el informe completo, no solo la pestaña abierta. */
+  const printDoc = (
+    <div className="print-doc hidden print:block">
+      <ReportView report={report} audience="client" previous={previous} />
+      {audit && (
+        <div className="mt-8">
+          <Readability report={audit} lang={lang} />
+        </div>
+      )}
+    </div>
+  );
+
+  return { tabs, current, tab, setTab, go, body, printDoc, site };
+}
+
+export function CallCta() {
+  return (
+    <div className="mt-8 rounded-2xl border border-red-500/25 bg-gradient-to-br from-red-950/30 to-transparent p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+      <p className="text-sm text-zinc-300">¿Quieres que te ayudemos a subir estos números?</p>
+      <a
+        href={ENGEL_CALENDLY}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm px-5 py-2.5 transition-colors"
+      >
+        <Calendar size={15} />
+        Agendar una llamada
+      </a>
+    </div>
+  );
+}
+
+/** Resultado del N3 GeoTool como tablero: menú de secciones y una sección a la vez. Al imprimir sale completo. */
+export default function GeoToolDashboard(props: DashboardProps) {
+  const { onReset, resetLabel = "Nueva medición" } = props;
+  const { tabs, current, go, body, printDoc, site } = useReportTabs(props);
 
   return (
     <>
@@ -120,58 +170,14 @@ export default function GeoToolDashboard({
 
         <div className="min-w-0">
           <p className="lg:hidden font-mono text-sm text-white break-all mb-4">{site}</p>
-          {current.parts ? (
-            <>
-              <ReportView report={report} audience="client" only={current.parts} previous={previous} />
-              {current.id === "summary" && (
-                <div className="mt-5">
-                  <NextSteps report={report} audit={audit} tabs={tabs.map((t) => t.id)} go={go} />
-                </div>
-              )}
-              <p className="mt-3 text-xs text-zinc-500 leading-relaxed">{sampleNote}</p>
-            </>
-          ) : current.id === "answers" ? (
-            <AnswersBrowser load={loadAnswers} brand={report.brand} />
-          ) : current.id === "trend" ? (
-            trend
-          ) : current.id === "articles" ? (
-            articles
-          ) : current.id === "facts" ? (
-            facts
-          ) : current.id === "traffic" ? (
-            traffic
-          ) : audit ? (
-            <Readability report={audit} lang={lang} />
-          ) : null}
-
-          <div className="mt-8 rounded-2xl border border-red-500/25 bg-gradient-to-br from-red-950/30 to-transparent p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-            <p className="text-sm text-zinc-300">¿Quieres que te ayudemos a subir estos números?</p>
-            <a
-              href={ENGEL_CALENDLY}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm px-5 py-2.5 transition-colors"
-            >
-              <Calendar size={15} />
-              Agendar una llamada
-            </a>
-          </div>
-
+          {body}
+          <CallCta />
           <div className="lg:hidden flex flex-wrap gap-3 mt-5">
             <Actions onReset={onReset} label={resetLabel} />
           </div>
         </div>
       </div>
-
-      {/* Al imprimir (o guardar PDF) sale el informe completo, no solo la pestaña abierta. */}
-      <div className="print-doc hidden print:block">
-        <ReportView report={report} audience="client" previous={previous} />
-        {audit && (
-          <div className="mt-8">
-            <Readability report={audit} lang={lang} />
-          </div>
-        )}
-      </div>
+      {printDoc}
     </>
   );
 }

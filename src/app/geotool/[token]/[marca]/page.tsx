@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import Logo from "@/components/Logo";
 import RememberSpace from "@/components/demo/RememberSpace";
 import SpaceBrandView from "@/components/demo/SpaceBrandView";
 import { getSpaceBrand } from "@/lib/panel/space";
@@ -34,21 +31,9 @@ export default async function SpaceBrandPage({ params, searchParams }: PageProps
   }
 
   return (
-    <div className="min-h-screen bg-[#06060c] print:bg-white">
+    <div className="bg-[#06060c] print:bg-white">
       <RememberSpace token={token} />
-      <header className="border-b border-white/[0.06] print:hidden">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/">
-            <Logo size="sm" />
-          </Link>
-          <Link href={`/geotool/${token}`} className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white">
-            <ArrowLeft size={15} /> Todas mis marcas
-          </Link>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-8">
-        <SpaceBrandView token={token} detail={detail} google={typeof google === "string" ? google : undefined} />
-      </main>
+      <SpaceBrandView token={token} detail={detail} google={typeof google === "string" ? google : undefined} />
     </div>
   );
 }

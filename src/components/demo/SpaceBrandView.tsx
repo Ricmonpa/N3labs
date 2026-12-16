@@ -13,7 +13,9 @@ import Articles from "./Articles";
 import BrandFacts from "./BrandFacts";
 import GoogleTraffic from "./GoogleTraffic";
 import LiveRun from "./LiveRun";
-import GeoToolDashboard from "./GeoToolDashboard";
+import SpaceApp from "./SpaceApp";
+import Logo from "@/components/Logo";
+import { ArrowLeft } from "lucide-react";
 import TrendChart from "@/components/panel/TrendChart";
 import { Section } from "@/components/panel/report-ui";
 
@@ -91,7 +93,18 @@ export default function SpaceBrandView({ token, detail, google }: { token: strin
 
   if (!run) {
     return (
-      <>
+      <div className="min-h-screen bg-[#06060c]">
+      <header className="border-b border-white/[0.06]">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <Link href="/">
+            <Logo size="sm" />
+          </Link>
+          <Link href={`/geotool/${token}`} className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white">
+            <ArrowLeft size={15} /> Todas mis marcas
+          </Link>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-8">
         {running ? (
           <LiveRun brand={brand.name} running={running} />
         ) : (
@@ -108,7 +121,8 @@ export default function SpaceBrandView({ token, detail, google }: { token: strin
             </button>
           </>
         )}
-      </>
+      </main>
+      </div>
     );
   }
 
@@ -148,11 +162,14 @@ export default function SpaceBrandView({ token, detail, google }: { token: strin
   );
 
   return (
-    <>
-      {runningBanner}
-      {notice}
-      <GeoToolDashboard
+    <SpaceApp
         key={run.id}
+        token={token}
+        detail={detail}
+        runId={run.id}
+        hints={brand.keyHints}
+        measuring={!!running || starting}
+        banner={(runningBanner || notice) && <div className="mb-5">{runningBanner}{notice}</div>}
         audit={run.audit}
         report={run.report}
         lang="es"
@@ -177,7 +194,6 @@ export default function SpaceBrandView({ token, detail, google }: { token: strin
         traffic={detail.google && <GoogleTraffic token={token} studyId={brand.id} info={detail.google.info} result={google} />}
         initialTab={google && detail.google ? "traffic" : undefined}
       />
-    </>
   );
 }
 

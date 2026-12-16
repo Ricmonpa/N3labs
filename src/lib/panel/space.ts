@@ -133,6 +133,8 @@ export async function ownStudy(token: string, studyId: string): Promise<boolean>
 export type LiveAnswer = Pick<ScoredAnswer, "engine" | "prompt" | "run" | "mentioned" | "competitors">;
 
 export type SpaceBrandDetail = {
+  /** Quién entra (para el saludo) y sus otras marcas (para cambiar de una a otra). */
+  space: { name: string; brands: { id: string; name: string; domain: string }[] };
   brand: SpaceBrand;
   run: { id: string; at: string; report: Report; audit: AuditReport | null } | null;
   /** La medición en curso, con las últimas respuestas para verla avanzar. */
@@ -169,6 +171,7 @@ export async function getSpaceBrand(token: string, studyId: string, runId?: stri
   const newest = brand.runs[0];
   const problem = newest && newest.status !== "running" && newest.visibility === null ? { runId: newest.id, errors: (await progress(newest.id)).errors } : null;
   return {
+    space: { name: space!.name, brands: space!.brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain })) },
     brand,
     run: runRow?.report?.responses.ok ? { id: runRow.id, at: runRow.created_at, report: runRow.report, audit: isAudit(runRow.audit) ? runRow.audit : null } : null,
     running,

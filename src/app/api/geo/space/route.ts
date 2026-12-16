@@ -4,15 +4,16 @@ import { fail, ok, readJson } from "@/lib/panel/http";
 import { cleanKeys } from "@/lib/panel/scan";
 import { DraftError, deleteDraft, writeDraft } from "@/lib/panel/drafts";
 import { chooseGoogle, disconnectGoogle, GOOGLE_COOKIE, googleAuthUrl, googleData, googleOptions } from "@/lib/panel/google";
+import { chatAboutBrand, cleanMessages } from "@/lib/panel/chat";
 import { readFacts, removeFact, saveFact } from "@/lib/panel/knowledge";
 import { dropLink, LinkError } from "@/lib/panel/links";
 import { connectWordpress, sendToWordpress } from "@/lib/panel/wordpress";
-import { measureAgain, ownStudy, SpaceError, setSpaceTracking, spaceAnswers } from "@/lib/panel/space";
+import { getSpaceRow, measureAgain, ownStudy, SpaceError, setSpaceTracking, spaceAnswers } from "@/lib/panel/space";
 
 // Escribir un artículo con búsqueda web tarda uno o dos minutos.
 export const maxDuration = 300;
 
-type Body = { topic?: unknown; text?: unknown; url?: unknown; user?: unknown; password?: unknown; site?: unknown; property?: unknown; id?: unknown; promptId?: unknown; engine?: unknown; key?: unknown; token?: unknown; action?: unknown; runId?: unknown; studyId?: unknown; on?: unknown; keys?: unknown };
+type Body = { messages?: unknown; topic?: unknown; text?: unknown; url?: unknown; user?: unknown; password?: unknown; site?: unknown; property?: unknown; id?: unknown; promptId?: unknown; engine?: unknown; key?: unknown; token?: unknown; action?: unknown; runId?: unknown; studyId?: unknown; on?: unknown; keys?: unknown };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 100) : "");
 
@@ -45,6 +46,14 @@ async function brandAction(action: string, studyId: string, token: string, body:
       return chooseGoogle(studyId, { site: long(body.site, 300), property: str(body.property) });
     case "google-data":
       return googleData(studyId);
+    case "chat":
+      return chatAboutBrand(studyId, {
+        runId: str(body.runId),
+        engine: str(body.engine),
+        key: long(body.key, 400),
+        owner: (await getSpaceRow(token))?.name.split(/\s+/)[0] ?? "",
+        messages: cleanMessages(body.messages),
+      });
     default:
       await disconnectGoogle(studyId);
       return { ok: true };
@@ -87,6 +96,7 @@ export async function POST(request: Request) {
       case "google-options":
       case "google-choose":
       case "google-data":
+      case "chat":
       case "google-disconnect": {
         const studyId = str(body.studyId);
         if (!(await ownStudy(token, studyId))) return fail(404, "not_found");
