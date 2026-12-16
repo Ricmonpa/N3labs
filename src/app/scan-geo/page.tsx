@@ -11,7 +11,7 @@ const TITLE = "Scan GEO completo · N3";
 const DESCRIPTION =
   "Medimos si ChatGPT, Gemini, Claude y Perplexity recomiendan tu marca frente a tu competencia, con la evidencia de cada respuesta.";
 
-export const metadata: Metadata = {
+const META: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/scan-geo" },
@@ -19,6 +19,13 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: "N3 Thinktech · IA Laboratory", locale: "es_MX", url: "/scan-geo", title: TITLE, description: DESCRIPTION },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
+
+/** En /geotool (que llega aquí con modo=llave) la pestaña dice el nombre de la herramienta. */
+export async function generateMetadata({ searchParams }: PageProps<"/scan-geo">): Promise<Metadata> {
+  if ((await searchParams).modo !== "llave") return META;
+  const title = "N3 GeoTool";
+  return { ...META, title, alternates: { canonical: "/geotool" }, openGraph: { ...META.openGraph, url: "/geotool", title }, twitter: { ...META.twitter, title } };
+}
 
 export const dynamic = "force-dynamic";
 

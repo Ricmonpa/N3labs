@@ -14,7 +14,7 @@ export default function MeasureCard() {
     e.preventDefault();
     const s = site.trim();
     if (!/^(https?:\/\/)?[^\s.]+\.[^\s]{2,}/i.test(s)) return setError("Escribe el sitio de la marca, por ejemplo tuempresa.com.");
-    router.push(`/scan-geo?modo=llave&sitio=${encodeURIComponent(s)}`);
+    router.push(`/geotool?sitio=${encodeURIComponent(s)}`);
   };
 
   return (

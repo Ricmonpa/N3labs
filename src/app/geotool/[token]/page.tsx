@@ -32,7 +32,7 @@ export default async function SpacePage({ params }: PageProps<"/geotool/[token]"
             <Logo size="sm" />
           </Link>
           <Link
-            href="/scan-geo?modo=llave"
+            href="/geotool"
             className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold px-4 py-2"
           >
             <Plus size={15} /> Medir una marca
@@ -50,7 +50,7 @@ export default async function SpacePage({ params }: PageProps<"/geotool/[token]"
         {space.brands.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-8 text-center">
             <p className="text-zinc-300">Aún no hay marcas en tu espacio.</p>
-            <Link href="/scan-geo?modo=llave" className="mt-4 inline-flex items-center gap-1.5 text-red-400 hover:text-red-300 text-sm font-semibold">
+            <Link href="/geotool" className="mt-4 inline-flex items-center gap-1.5 text-red-400 hover:text-red-300 text-sm font-semibold">
               Medir la primera <ArrowRight size={14} />
             </Link>
           </div>

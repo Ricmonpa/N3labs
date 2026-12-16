@@ -40,7 +40,7 @@ export default function SpaceBrandView({ token, detail, google }: { token: strin
   // Con llave guardada se mide aquí mismo; sin ella, se pide en el formulario con el sitio ya puesto.
   const measure = async () => {
     if (running || starting) return;
-    if (!saved.length) return router.push(`/scan-geo?modo=llave&sitio=${encodeURIComponent(brand.domain)}`);
+    if (!saved.length) return router.push(`/geotool?sitio=${encodeURIComponent(brand.domain)}`);
     const n = run ? run.report.prompts * 3 * saved.length : 0;
     if (!confirm(`Medir ${brand.name} otra vez con tu llave guardada (${saved.map((e) => ENGINE_LABEL[e]).join(", ")}).${n ? ` Son ${n} respuestas: unos US$${(n * USD_PER_ANSWER).toFixed(2)} en tu cuenta.` : ""}`)) return;
     setStarting(true);

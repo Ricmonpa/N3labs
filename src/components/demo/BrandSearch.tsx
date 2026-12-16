@@ -79,7 +79,7 @@ export default function BrandSearch({ brands }: { brands: SearchBrand[] }) {
 
       <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 border-t border-white/10 pt-5">
         <Link
-          href="/scan-geo?modo=llave"
+          href="/geotool"
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm px-5 py-3 transition-colors"
         >
           <KeyRound size={15} />

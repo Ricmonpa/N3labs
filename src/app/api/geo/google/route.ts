@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const state = readState(url.searchParams.get("state"), jar.get(GOOGLE_COOKIE)?.value);
   jar.delete({ name: GOOGLE_COOKIE, path: "/api/geo/google" });
   if (!state || !(await ownStudy(state.token, state.studyId).catch(() => false))) {
-    return NextResponse.redirect(new URL("/scan-geo?modo=llave", url.origin));
+    return NextResponse.redirect(new URL("/geotool", url.origin));
   }
 
   const back = (result: string) => NextResponse.redirect(new URL(`/geotool/${state.token}/${state.studyId}?google=${result}`, url.origin));

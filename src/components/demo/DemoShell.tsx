@@ -56,7 +56,7 @@ export function DemoCta() {
           Agendar 25 minutos
         </a>
         <Link
-          href="/scan-geo?modo=llave"
+          href="/geotool"
           className="inline-flex items-center gap-2 rounded-xl border border-red-500/40 hover:border-red-500 text-white text-sm font-semibold px-6 py-3 transition-colors"
         >
           <KeyRound size={15} />
