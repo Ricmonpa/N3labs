@@ -1,15 +1,70 @@
 import "server-only";
 import { ENGINES } from "@/lib/geo-visibility/engines/index.ts";
 import type { EngineId } from "@/lib/geo-visibility/types.ts";
-import { ENGINE_IDS } from "@/lib/geo-visibility/study.ts";
 import { db } from "./db";
 import { hintsOf, openKeys, type KeyHints } from "./keys";
-import type { Tracking } from "./store";
 
 /**
- * Uso del N3 GeoTool por cliente, solo para el panel de N3: quién entra, qué funciones usa y con
- * qué llaves. Nunca se guarda una llave, solo su proveedor y sus últimos cuatro caracteres.
+ * Uso del N3 GeoTool por cliente, solo para N3: quién entra, qué funciones usa y con qué llaves.
+ * Se guarda en la base y se manda a la pestaña "USO GEOTOOL" del Sheet de leads; los clientes no
+ * lo ven en ningún lado. Nunca se guarda una llave, solo su proveedor y sus últimos cuatro caracteres.
  */
+
+// El mismo Apps Script que recibe los leads; con source "uso-geotool" escribe en su propia pestaña.
+const SHEET_ENDPOINT =
+  process.env.NEXT_PUBLIC_LEADS_ENDPOINT ??
+  "https://script.google.com/macros/s/AKfycbz1dH6uvmicCZs2Im7VIttBfcFsE773xVrX4DWT16yYoXik6Ue3jrdlmxyOPB7odh7m/exec";
+
+const ACTION: Record<EventKind, string> = {
+  visita: "Entró a su espacio",
+  medicion: "Medición",
+  chat: "Pregunta a N3 AI",
+  articulo: "Artículo",
+  wordpress: "WordPress",
+  hechos: "Datos de la marca",
+  google: "Google",
+  mensual: "Medición mensual",
+  error: "Error",
+};
+
+const label = (e: string) =>
+  e
+    .split(",")
+    .map((x) => ENGINES[x as EngineId]?.label ?? x)
+    .join(", ");
+
+/** Manda la fila al Sheet. Solo en producción: las pruebas no llegan a la hoja real. */
+async function toSheet(e: UsageEvent) {
+  if (process.env.VERCEL_ENV !== "production") return;
+  const sql = await db();
+  const [space] = e.space_id ? ((await sql`SELECT name, email FROM geo_spaces WHERE id = ${e.space_id}`) as { name: string; email: string }[]) : [];
+  const [study] = e.study_id
+    ? ((await sql`SELECT data->'brand'->>'name' AS name, data->'brand'->'domains'->>0 AS domain, api_keys FROM geo_studies WHERE id = ${e.study_id}`) as {
+        name: string | null;
+        domain: string | null;
+        api_keys: string | null;
+      }[])
+    : [];
+  const saved = study ? Object.entries(hintsOf(openKeys(study.api_keys))).map(([k, h]) => `${label(k)} ${h}`) : [];
+  await fetch(SHEET_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      source: "uso-geotool",
+      cliente: space?.name ?? "",
+      correo: space?.email ?? "",
+      marca: study ? [study.name, study.domain].filter(Boolean).join(" · ") : "",
+      accion: ACTION[e.kind] ?? e.kind,
+      ia: e.engine ? label(e.engine) : "",
+      llave: e.key_source ?? "",
+      pista: e.key_hint ?? "",
+      guardadas: study ? saved.join(", ") || "Ninguna" : "",
+      detalle: e.detail ?? "",
+      resultado: e.ok === false ? "Error" : "OK",
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+}
 
 export type EventKind =
   | "visita"
@@ -45,6 +100,7 @@ export async function logEvent(e: UsageEvent): Promise<void> {
   } catch (err) {
     console.warn("geo usage: no se pudo anotar", err);
   }
+  await toSheet({ ...e, detail: e.detail?.slice(0, 300) }).catch((err) => console.warn("geo usage: no llegó al Sheet", err));
 }
 
 /** Una visita por marca cada 30 minutos: recargar la página no cuenta como otra. */
@@ -65,172 +121,4 @@ export function keyHint(key: string, saved: KeyHints, engine: string): Pick<Usag
   if (key) return { key_source: "escrita", key_hint: `…${key.slice(-4)}` };
   const hint = saved[engine as EngineId];
   return hint ? { key_source: "guardada", key_hint: hint } : {};
-}
-
-export const FEATURES = [
-  ["medir", "Midió su marca"],
-  ["varias", "Midió con 2 IAs o más"],
-  ["mensual", "Medición mensual"],
-  ["chat", "N3 AI"],
-  ["articulos", "Artículos"],
-  ["wordpress", "WordPress"],
-  ["hechos", "Datos de la marca"],
-  ["google", "Google"],
-] as const;
-export type Feature = (typeof FEATURES)[number][0];
-
-export type ClientUsage = {
-  id: string;
-  name: string;
-  email: string;
-  createdAt: string;
-  lastSeen: string | null;
-  brands: { name: string; domain: string }[];
-  /** Llaves guardadas ahora, por motor (solo la pista). */
-  savedKeys: { engine: string; hint: string }[];
-  /** Motores con los que ha usado su llave, en cualquier función. */
-  engines: string[];
-  runs: number;
-  aiCalls: number;
-  visits: number;
-  chats: number;
-  articles: number;
-  wordpress: number;
-  facts: number;
-  errors: number;
-  features: Feature[];
-};
-
-export type ActivityRow = {
-  at: string;
-  client: string;
-  brand: string | null;
-  kind: EventKind;
-  engine: string | null;
-  key_source: string | null;
-  key_hint: string | null;
-  detail: string | null;
-  ok: boolean;
-};
-
-export type UsageOverview = {
-  clients: ClientUsage[];
-  activity: ActivityRow[];
-  totals: { clients: number; active7: number; brands: number; runs: number; aiCalls: number; chats: number; articles: number; withKeys: number };
-};
-
-const label = (e: string) => ENGINES[e as EngineId]?.label ?? e;
-
-export async function usageOverview(): Promise<UsageOverview> {
-  const sql = await db();
-  const [spaces, studies, runs, drafts, facts, links, events, activity] = (await Promise.all([
-    sql`SELECT id, name, email, created_at FROM geo_spaces ORDER BY created_at DESC`,
-    sql`SELECT id, space_id, data->'brand'->>'name' AS name, data->'brand'->'domains'->>0 AS domain, tracking, api_keys
-        FROM geo_studies WHERE space_id IS NOT NULL`,
-    sql`SELECT r.study_id, r.engines, r.created_at,
-               (SELECT count(*) FROM geo_responses x WHERE x.run_id = r.id)::int AS answered
-        FROM geo_runs r JOIN geo_studies s ON s.id = r.study_id
-        WHERE s.space_id IS NOT NULL AND NOT r.simulated`,
-    sql`SELECT d.study_id, d.engine, (d.wp_url IS NOT NULL) AS wp FROM geo_drafts d JOIN geo_studies s ON s.id = d.study_id WHERE s.space_id IS NOT NULL`,
-    sql`SELECT f.study_id, count(*)::int AS n FROM geo_facts f JOIN geo_studies s ON s.id = f.study_id
-        WHERE s.space_id IS NOT NULL AND NOT f.hidden GROUP BY f.study_id`,
-    sql`SELECT l.study_id, l.kind FROM geo_links l JOIN geo_studies s ON s.id = l.study_id WHERE s.space_id IS NOT NULL`,
-    sql`SELECT space_id, kind, engine, ok, created_at FROM geo_events WHERE space_id IS NOT NULL`,
-    sql`SELECT e.created_at AS at, coalesce(p.name, '—') AS client, s.data->'brand'->>'name' AS brand,
-               e.kind, e.engine, e.key_source, e.key_hint, e.detail, e.ok
-        FROM geo_events e
-        LEFT JOIN geo_spaces p ON p.id = e.space_id
-        LEFT JOIN geo_studies s ON s.id = e.study_id
-        ORDER BY e.created_at DESC LIMIT 80`,
-  ])) as [
-    { id: string; name: string; email: string; created_at: string }[],
-    { id: string; space_id: string; name: string | null; domain: string | null; tracking: Tracking | null; api_keys: string | null }[],
-    { study_id: string; engines: string[]; created_at: string; answered: number }[],
-    { study_id: string; engine: string; wp: boolean }[],
-    { study_id: string; n: number }[],
-    { study_id: string; kind: string }[],
-    { space_id: string; kind: EventKind; engine: string | null; ok: boolean; created_at: string }[],
-    ActivityRow[],
-  ];
-
-  // La base puede devolver las fechas como Date: todo se compara como texto ISO.
-  const iso = (v: unknown) => new Date(v as string).toISOString();
-  for (const r of [...spaces, ...runs, ...events]) r.created_at = iso(r.created_at);
-  for (const a of activity) a.at = iso(a.at);
-
-  const weekAgo = Date.now() - 7 * 864e5;
-  const latest = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
-
-  const clients: ClientUsage[] = spaces.map((sp) => {
-    const mine = studies.filter((s) => s.space_id === sp.id);
-    const ids = new Set(mine.map((s) => s.id));
-    const myRuns = runs.filter((r) => ids.has(r.study_id));
-    const myDrafts = drafts.filter((d) => ids.has(d.study_id));
-    const myEvents = events.filter((e) => e.space_id === sp.id);
-    const myLinks = links.filter((l) => ids.has(l.study_id));
-    const count = (k: EventKind) => myEvents.filter((e) => e.kind === k && e.ok).length;
-
-    const savedKeys = mine.flatMap((s) => Object.entries(hintsOf(openKeys(s.api_keys))).map(([e, h]) => ({ engine: label(e), hint: `${h} (${s.name ?? s.domain})` })));
-    const used = new Set<string>([
-      ...myRuns.flatMap((r) => r.engines),
-      ...myDrafts.map((d) => d.engine),
-      ...myEvents.filter((e) => e.ok && e.engine).map((e) => e.engine!),
-    ]);
-    const engines = ENGINE_IDS.filter((e) => used.has(e)).map(label);
-    const chats = count("chat");
-    const factsN = facts.filter((f) => ids.has(f.study_id)).reduce((n, f) => n + f.n, 0);
-    const wordpress = myDrafts.filter((d) => d.wp).length;
-
-    const features: Feature[] = [];
-    if (myRuns.length) features.push("medir");
-    if (engines.length >= 2) features.push("varias");
-    if (mine.some((s) => s.tracking)) features.push("mensual");
-    if (chats) features.push("chat");
-    if (myDrafts.length) features.push("articulos");
-    if (wordpress || myLinks.some((l) => l.kind === "wordpress")) features.push("wordpress");
-    if (factsN) features.push("hechos");
-    if (myLinks.some((l) => l.kind === "google")) features.push("google");
-
-    let lastSeen: string | null = null;
-    for (const e of myEvents) lastSeen = latest(lastSeen, e.created_at);
-    for (const r of myRuns) lastSeen = latest(lastSeen, r.created_at);
-
-    return {
-      id: sp.id,
-      name: sp.name,
-      email: sp.email,
-      createdAt: sp.created_at,
-      lastSeen,
-      brands: mine.map((s) => ({ name: s.name ?? "", domain: s.domain ?? "" })),
-      savedKeys,
-      engines,
-      runs: myRuns.length,
-      // Cada respuesta medida, pregunta a N3 AI, artículo y lectura del sitio es una llamada pagada con su llave.
-      aiCalls: myRuns.reduce((n, r) => n + r.answered, 0) + chats + myDrafts.length + count("hechos"),
-      visits: count("visita"),
-      chats,
-      articles: myDrafts.length,
-      wordpress,
-      facts: factsN,
-      errors: myEvents.filter((e) => !e.ok).length,
-      features,
-    };
-  });
-
-  clients.sort((a, b) => (b.lastSeen ?? b.createdAt).localeCompare(a.lastSeen ?? a.createdAt));
-
-  return {
-    clients,
-    activity,
-    totals: {
-      clients: clients.length,
-      active7: clients.filter((c) => c.lastSeen && Date.parse(c.lastSeen) > weekAgo).length,
-      brands: studies.length,
-      runs: runs.length,
-      aiCalls: clients.reduce((n, c) => n + c.aiCalls, 0),
-      chats: clients.reduce((n, c) => n + c.chats, 0),
-      articles: drafts.length,
-      withKeys: clients.filter((c) => c.savedKeys.length).length,
-    },
-  };
 }

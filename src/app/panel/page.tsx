@@ -5,8 +5,6 @@ import { RunList } from "@/components/panel/RunList";
 import DeleteStudyButton from "@/components/panel/DeleteStudyButton";
 import LeadList from "@/components/panel/LeadList";
 import GeoToolLeads from "@/components/panel/GeoToolLeads";
-import UsageBoard from "@/components/panel/UsageBoard";
-import { usageOverview } from "@/lib/panel/usage";
 import { listGeoToolLeads } from "@/lib/panel/geotool";
 import { listScanLeads } from "@/lib/panel/scan";
 import { engineList } from "@/lib/geo-visibility/engines/index.ts";
@@ -15,12 +13,11 @@ import { listRuns, listStudies, MAX_CALLS_PER_RUN } from "@/lib/panel/store";
 export const dynamic = "force-dynamic";
 
 async function Dashboard() {
-  const [studies, runs, leads, toolLeads, usage] = await Promise.all([
+  const [studies, runs, leads, toolLeads] = await Promise.all([
     listStudies(),
     listRuns(undefined, 10),
     listScanLeads(),
     listGeoToolLeads(),
-    usageOverview(),
   ]);
   return (
     <div className="space-y-8">
@@ -28,8 +25,6 @@ async function Dashboard() {
         <h1 className="text-2xl font-black text-white">Estudios de visibilidad en IA</h1>
         <p className="text-sm text-zinc-400 mt-1">Pregunta a ChatGPT, Claude, Perplexity y Gemini como lo haría un cliente, mide si recomiendan la marca y revisa si pueden leer su sitio.</p>
       </div>
-
-      <UsageBoard usage={usage} />
 
       <GeoToolLeads leads={toolLeads} />
 
