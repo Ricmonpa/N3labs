@@ -11,8 +11,6 @@ import {
   RotateCcw,
   Loader2,
   Calendar,
-  FolderLock,
-  Copy,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { sendLead, emailRe } from "@/lib/leads";
@@ -333,7 +331,6 @@ export default function GeoAudit({
   const [scan, setScan] = useState<ScanState | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [space, setSpace] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   // Las dos partes se entregan juntas: mientras el estudio corre, no se muestra nada del informe.
   const waiting = !!scan && scan.status !== "done" && scan.status !== "failed";
   // En el N3 GeoTool, el resultado terminado se ve como tablero.
@@ -535,30 +532,9 @@ export default function GeoAudit({
             <p className="text-zinc-400 text-base font-light leading-relaxed max-w-2xl">{c.subtitle}</p>
 
             {keyRequired && space && (
-              <div className="mt-8 glass rounded-2xl p-4 sm:p-6 flex flex-wrap items-center gap-3">
-                <FolderLock size={18} className="text-red-400 shrink-0" />
-                <div className="min-w-[14rem] flex-1">
-                  <h2 className="text-sm font-bold text-white">Tu espacio</h2>
-                  <p className="text-xs text-zinc-500">Todas tus marcas, su tendencia y la medición mensual. Guarda la liga: con ella entras desde cualquier dispositivo.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(`${window.location.origin}/geotool/${space}`);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }}
-                  className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-white/10 hover:border-white/30 text-zinc-300 text-sm px-3 py-2"
-                >
-                  <Copy size={14} /> {copied ? "Copiada" : "Copiar liga"}
-                </button>
-                <a
-                  href={`/geotool/${space}`}
-                  className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold px-4 py-2"
-                >
-                  Abrir <ArrowRight size={14} />
-                </a>
-              </div>
+              <a href={`/geotool/${space}`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-red-400 hover:text-red-300">
+                Ver mis marcas <ArrowRight size={14} />
+              </a>
             )}
 
             {keyRequired && history.length > 0 && (
