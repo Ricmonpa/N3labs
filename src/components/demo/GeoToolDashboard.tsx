@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, PenLine, BookOpen, MousePointerClick, Globe, Printer, RotateCcw, Calendar, LineChart } from "lucide-react";
+import { LayoutDashboard, Bot, Trophy, Search, Link2, ListChecks, MessagesSquare, PenLine, BookOpen, ListTodo, MousePointerClick, Globe, Printer, RotateCcw, Calendar, LineChart } from "lucide-react";
 import type { ScoredAnswer } from "@/lib/geo-visibility/answers.ts";
 import AnswersBrowser from "./AnswersBrowser";
 import NextSteps from "./NextSteps";
@@ -34,13 +34,16 @@ export type DashboardProps = {
   facts?: React.ReactNode;
   traffic?: React.ReactNode;
   initialTab?: string;
+  /** "Qué hacer ahora" como sección propia del menú, no dentro del resumen. */
+  planTab?: boolean;
 };
 
-export type DashboardTab = Tab & { group: "visibility" | "actions" };
+export type DashboardTab = Tab & { group: "plan" | "visibility" | "actions" };
 
 /** Las secciones del informe y lo que muestra cada una; el diseño alrededor lo pone quien las usa. */
-export function useReportTabs({ audit, report, lang, sampleNote, scan, answers, previous, trend, articles, facts, traffic, initialTab }: DashboardProps) {
+export function useReportTabs({ audit, report, lang, sampleNote, scan, answers, previous, trend, articles, facts, traffic, initialTab, planTab }: DashboardProps) {
   const tabs: DashboardTab[] = [
+    ...(planTab ? [{ id: "plan", label: "Qué hacer ahora", icon: ListTodo, group: "plan" as const }] : []),
     { id: "summary", label: "Resumen", icon: LayoutDashboard, parts: ["summary"], group: "visibility" },
     ...(trend ? [{ id: "trend", label: "Tendencia", icon: LineChart, group: "visibility" as const }] : []),
     { id: "engines", label: "Por IA", icon: Bot, parts: ["engines"], group: "visibility" },
@@ -78,13 +81,15 @@ export function useReportTabs({ audit, report, lang, sampleNote, scan, answers, 
   const body = current.parts ? (
     <>
       <ReportView report={report} audience="client" only={current.parts} previous={previous} />
-      {current.id === "summary" && (
+      {current.id === "summary" && !planTab && (
         <div className="mt-5">
           <NextSteps report={report} audit={audit} tabs={tabs.map((t) => t.id)} go={go} />
         </div>
       )}
       <p className="mt-3 text-xs text-zinc-500 leading-relaxed">{sampleNote}</p>
     </>
+  ) : current.id === "plan" ? (
+    <NextSteps report={report} audit={audit} tabs={tabs.map((t) => t.id)} go={go} />
   ) : current.id === "answers" ? (
     <AnswersBrowser load={loadAnswers} brand={report.brand} />
   ) : current.id === "trend" ? (

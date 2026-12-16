@@ -110,13 +110,17 @@ type Props = DashboardProps & {
 export default function SpaceApp(props: Props) {
   const { token, detail, runId, hints, banner, onReset, resetLabel, measuring } = props;
   const brand = detail.brand;
-  const { tabs, current, setTab, body, printDoc } = useReportTabs(props);
+  const { tabs, current, setTab, body, printDoc } = useReportTabs({ ...props, planTab: true });
   const [view, setView] = useState<"home" | "tab">(props.initialTab ? "tab" : "home");
   const [open, setOpen] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<"chat" | "history" | null>(null);
   const [menu, setMenu] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const chat = useBrandChat({ token, studyId: brand.id, runId, hints });
+  // Los botones del plan cambian de sección: cada una empieza arriba.
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+  }, [current.id]);
 
   const showTab = (id: string) => {
     setTab(id);
@@ -270,14 +274,14 @@ function Sidebar({
   const { brand, space } = detail;
   const item = (on: boolean) =>
     `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-sm transition-colors ${on ? "bg-white/[0.08] font-medium text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"}`;
-  const group = (g: DashboardTab["group"], title: string) => (
-    <div className="mt-5">
-      <p className="px-2.5 pb-1 text-xs font-medium text-zinc-500">{title}</p>
+  const group = (g: DashboardTab["group"], title?: string) => (
+    <div className={title ? "mt-5" : "mt-2"}>
+      {title && <p className="px-2.5 pb-1 text-xs font-medium text-zinc-500">{title}</p>}
       {tabs
         .filter((t) => t.group === g)
         .map((t) => (
           <button key={t.id} type="button" onClick={() => onTab(t.id)} aria-current={active === t.id ? "page" : undefined} className={item(active === t.id)}>
-            <t.icon size={16} className={active === t.id ? "text-red-400" : "text-zinc-500"} aria-hidden />
+            <t.icon size={16} className={active === t.id || t.group === "plan" ? "text-red-400" : "text-zinc-500"} aria-hidden />
             {t.label}
           </button>
         ))}
@@ -315,6 +319,7 @@ function Sidebar({
       </button>
 
       <nav aria-label="Secciones" className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-color:rgba(255,255,255,0.1)_transparent] [scrollbar-width:thin]">
+        {group("plan")}
         {group("visibility", "Visibilidad")}
         {group("actions", "Acciones")}
         {chats.length > 0 && (
